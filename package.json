@@ -1,0 +1,16 @@
+{
+  "name": "daily-income-earner-2027",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Practical Guide to Making Money Every Single Day — ebook sales site and order admin dashboard.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node --check server.js",
+    "start": "node server.js",
+    "lint": "node --check server.js"
+  }
+}
