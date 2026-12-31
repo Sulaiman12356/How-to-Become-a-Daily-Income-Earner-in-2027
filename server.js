@@ -15,10 +15,55 @@ const defaults = { regular: '12500', promo: '2000', offer: 'on', deadline: '', b
 for (const [k, v] of Object.entries(defaults)) db.prepare('INSERT OR IGNORE INTO settings VALUES(?,?)').run(k, v);
 const run = (q, ...a) => db.prepare(q).run(...a), one = (q, ...a) => db.prepare(q).get(...a), all = (q, ...a) => db.prepare(q).all(...a);
 const scrypt = (p, s) => crypto.scryptSync(p, s, 64).toString('hex'), rand = n => crypto.randomBytes(n).toString('hex');
-if (!one('SELECT 1 FROM admins')) {
-  const { ADMIN_EMAIL: e, ADMIN_PASSWORD: p } = process.env;
-  if (e && p && p.length >= 10) { const s = rand(16); run('INSERT INTO admins VALUES(?,?,?)', e.toLowerCase(), s, scrypt(p, s)); }
-  else console.warn('No admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) and restart.');
+const { ADMIN_EMAIL: envAdminEmail, ADMIN_PASSWORD: envAdminPassword } = process.env;
+if (envAdminEmail && envAdminPassword && envAdminPassword.length >= 10) {
+  const emailLower = envAdminEmail.trim().toLowerCase();
+  const existing = one('SELECT email, salt, hash FROM admins WHERE email=?', emailLower);
+  if (!existing) {
+    const s = rand(16);
+    run('INSERT INTO admins VALUES(?,?,?)', emailLower, s, scrypt(envAdminPassword, s));
+  }
+} else if (!one('SELECT 1 FROM admins')) {
+  console.warn('No admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) and restart.');
+}
+
+const PIXEL_ID = (process.env.OPENAI_PIXEL_ID || 'XU8sUrbbRCRqD3Y5wfaM1C').trim();
+const PIXEL_DEBUG = process.env.OPENAI_PIXEL_DEBUG !== 'false';
+const PIXEL_SCRIPT = PIXEL_ID
+  ? `<script>!function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(j,f);}(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");oaiq("init",{pixelId:${JSON.stringify(PIXEL_ID).replace(/</g, '\\u003c')},debug:${PIXEL_DEBUG}});</script>`
+  : '';
+const sha256 = v => crypto.createHash('sha256').update(String(v)).digest('hex');
+async function sendCapiEvent(type, { id, email, phone, name, customData }) {
+  const apiKey = process.env.OPENAI_ADS_API_KEY;
+  if (!apiKey || !PIXEL_ID) return;
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  const user_data = {};
+  if (email) user_data.email = sha256(String(email).trim().toLowerCase());
+  if (phone) user_data.phone = sha256('+' + String(phone).replace(/\D/g, ''));
+  if (parts[0]) user_data.first_name = sha256(parts[0].toLowerCase());
+  if (parts.length > 1) user_data.last_name = sha256(parts.slice(1).join(' ').toLowerCase());
+  try {
+    const resp = await fetch(`https://bzr.openai.com/v1/events?pid=${encodeURIComponent(PIXEL_ID)}`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        events: [{
+          id,
+          type,
+          timestamp_ms: Date.now(),
+          user_data,
+          ...(customData ? { custom_data: customData } : {}),
+        }],
+      }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!resp.ok) console.warn('[OpenAI CAPI] Non-OK response:', resp.status);
+  } catch (err) {
+    console.warn('[OpenAI CAPI] Delivery error:', err.message);
+  }
 }
 
 const TITLE = 'How to Become a Daily Income Earner in 2027';
@@ -78,11 +123,11 @@ function siteUrl(req) {
   const host = (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   return host ? `${proto}://${host}` : '';
 }
-const page = (title, body, index, baseUrl = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+const page = (title, body, index, baseUrl = '', includePixel = true) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${includePixel ? PIXEL_SCRIPT : ''}<title>${esc(title)}</title>
 <meta name="description" content="Discover practical ways to build consistent income, start with little capital, find customers and manage your money with Mr. Clarity's 55-page ebook.">
-${index ? `<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="A practical 55-page ebook by Mr. Clarity."><meta property="og:image" content="${esc(baseUrl)}/cover.png"><meta name="twitter:card" content="summary_large_image">` : '<meta name="robots" content="noindex">'}
+${index ? `<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="A practical 55-page ebook by Mr. Clarity."><meta property="og:image" content="${esc(baseUrl)}/cover.png"><meta name="twitter:card" content="summary_large_image">` : '<meta name="robots" content="noindex,nofollow">'}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Anton&family=Montserrat:wght@700;800&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>${body}
-<footer class="small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} Onifade Sulaiman · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://wa.me/${esc(cfg().whatsapp)}">Support</a></footer></body></html>`;
+<footer class="small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} Onifade Sulaiman · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://wa.me/${esc(cfg().whatsapp)}">Support</a>${index ? `<a href="/admin" rel="nofollow" aria-label="Admin login" title="Admin" style="display:inline-flex;vertical-align:middle;margin-left:10px;opacity:0.28;color:#fff;transition:opacity .2s" onmouseover="this.style.opacity=0.8" onmouseout="this.style.opacity=0.28" onfocus="this.style.opacity=0.8" onblur="this.style.opacity=0.28"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>` : ''}</footer></body></html>`;
 
 const sec = (h, inner, cls = '') => `<section class="${cls}"><div><h2>${h}</h2>${inner}</div></section>`;
 const cards = (list, cls = '') => `<div class="grid">${list.map(([h, t], i) => `<div class="card ${cls}">${cls === 'pain' ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>` : ''}<h3>${h}</h3><p>${t}</p></div>`).join('')}</div>`;
@@ -123,14 +168,17 @@ function checkout(c, o = {}, err = '') {
 <p class="small">Your information will only be used to process your order, deliver your ebook and provide purchase support.</p>
 <label><input type="checkbox" required name="consent"> I agree to the <a href="/privacy">privacy policy</a> and <a href="/terms">terms</a>.</label><p><button class="btn">CONTINUE TO PAYMENT</button></p></form></main>`);
 }
-function payment(c, o) {
+function payment(c, o, fireLead = false) {
   const msg = `Hello Mr. Clarity,\n\nI just made a payment for your ebook, ${TITLE.toUpperCase()}.\n\nOrder ID: ${o.ref}\nFull Name: ${o.name}\nEmail Address: ${o.email}\nAmount Paid: ${naira(o.price)}\n\nI have attached my payment receipt for verification.\nPlease confirm my payment and send me my ebook.\n\nThank you.`;
+  const leadScript = fireLead && PIXEL_ID
+    ? `<script>if(typeof oaiq==="function"){oaiq("measure","lead_created",{type:"customer_action"},{event_id:${JSON.stringify('lead_' + o.ref).replace(/</g, '\\u003c')}});}</script>`
+    : '';
   return page('Complete your payment', `<main class="narrow"><h2>Complete your payment</h2><p>Thank you for taking the first step, ${esc(o.name)}.</p><p><b>${TITLE}</b><br>Order ID: ${o.ref}<br>Amount: <b>${naira(o.price)}</b></p>
 <div class="card offer"><p>${esc(c.bank)}</p><p class="price">${esc(c.account)}</p><p>${esc(c.holder)}</p><button class="btn" id="copy">Copy account number</button><p id="ok" role="status"></p></div>
 <ol><li>Copy the account number.</li><li>Open your banking app.</li><li>Transfer exactly ${naira(o.price)}.</li><li>Save your receipt.</li><li>Tap the WhatsApp button.</li><li>Attach your receipt yourself and send. The website cannot attach it for you.</li></ol><p><b>Your ebook will be delivered after your payment has been confirmed.</b></p>
 <p><a class="btn" id="wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.whatsapp)}?text=${encodeURIComponent(msg)}">SEND PAYMENT RECEIPT ON WHATSAPP</a></p>
 <form method="post" action="/reported/${o.token}"><button class="btn">I HAVE SENT MY RECEIPT</button></form></main>
-<script>const log=n=>fetch('/event?n='+n+'&t=${o.token}',{method:'POST',keepalive:true});copy.onclick=async()=>{try{await navigator.clipboard.writeText(${JSON.stringify(c.account).replace(/</g, '\\u003c')});ok.textContent='Account number copied';log('copy')}catch{ok.textContent='Press and hold the number to copy it'}};wa.onclick=()=>log('whatsapp')</script>`);
+${leadScript}<script>const log=n=>fetch('/event?n='+n+'&t='+${JSON.stringify(o.token).replace(/</g, '\\u003c')},{method:'POST',keepalive:true});copy.onclick=async()=>{try{await navigator.clipboard.writeText(${JSON.stringify(c.account).replace(/</g, '\\u003c')});ok.textContent='Account number copied';log('copy')}catch{ok.textContent='Press and hold the number to copy it'}};wa.onclick=()=>log('whatsapp')</script>`);
 }
 function status(c, o) {
   const step = o.delivered_at ? 3 : o.paid_at ? 2 : 1;
@@ -152,19 +200,19 @@ function admin(c, q) {
   const rows = all(`SELECT * FROM orders WHERE (name||email||phone||ref) LIKE ? AND (?='' OR status=?) ORDER BY ${sort} LIMIT 200`, like, f, f);
   const daily = all(`SELECT d, SUM(v) v, SUM(l) l, SUM(p) p, SUM(r) r FROM (SELECT substr(at,1,10) d, COUNT(DISTINCT sid) v,0 l,0 p,0 r FROM events WHERE name='view' GROUP BY d UNION ALL SELECT substr(created,1,10),0,COUNT(*),0,0 FROM orders GROUP BY 1 UNION ALL SELECT substr(paid_at,1,10),0,0,COUNT(*),SUM(verified) FROM orders WHERE paid_at IS NOT NULL AND status!='cancelled' GROUP BY 1) WHERE d BETWEEN ? AND ? GROUP BY d ORDER BY d DESC`, from, to);
   const table = (h, r) => `<div class="scroll"><table><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${r.map(x => `<tr>${x.map(y => `<td>${y}</td>`).join('')}</tr>`).join('') || '<tr><td>Nothing yet</td></tr>'}</table></div>`;
-  return page('Admin', `<main><h2>Dashboard</h2><form class="grid"><label>From<input type="date" name="from" value="${esc(from)}"></label><label>To<input type="date" name="to" value="${esc(to)}"></label><label>Search<input name="s" value="${esc(s)}"></label><label>Status<select name="f"><option value="">All</option>${['new', 'payment_viewed', 'whatsapp_clicked', 'reported', 'review', 'confirmed', 'delivered', 'cancelled'].map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Sort<select name="sort"><option value="new">Newest</option><option value="old">Oldest</option><option value="amount">Amount</option></select></label><button class="btn">Apply</button></form>
+  return page('Admin', `<main><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Dashboard</h2><form method="post" action="/admin/logout"><button class="btn" type="submit">Log out</button></form></div><form class="grid"><label>From<input type="date" name="from" value="${esc(from)}"></label><label>To<input type="date" name="to" value="${esc(to)}"></label><label>Search<input name="s" value="${esc(s)}"></label><label>Status<select name="f"><option value="">All</option>${['new', 'payment_viewed', 'whatsapp_clicked', 'reported', 'review', 'confirmed', 'delivered', 'cancelled'].map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Sort<select name="sort"><option value="new">Newest</option><option value="old">Oldest</option><option value="amount">Amount</option></select></label><button class="btn">Apply</button></form>
 ${cards([['Verified revenue', naira(m.revenue)], ['Average order', naira(m.paid ? Math.round(m.revenue / m.paid) : 0)], ['Leads / pending / cancelled', `${m.leads} / ${m.pending || 0} / ${m.cancelled || 0}`], ['Visitor to lead', pct(m.leads, visitors)], ['Lead to paid', pct(m.paid, m.leads)], ['Visitor to paid', pct(m.paid, visitors)]])}
 <h3>Funnel</h3>${funnel.map(([n, v]) => `${n}: ${v}<div class="bar" style="width:${Math.min(100, v / (visitors || 1) * 100)}%"></div>`).join('')}
 <h3>Button clicks by section</h3>${table(['Section', 'Visitors'], all(`SELECT token, COUNT(DISTINCT sid) c FROM events WHERE name='cta' AND at BETWEEN ? AND ? GROUP BY token ORDER BY c DESC`, ...range).map(r => [esc(r.token), r.c]))}
 <h3>Daily (UTC)</h3>${table(['Date', 'Visitors', 'Leads', 'Sales', 'Revenue'], daily.map(r => [r.d, r.v, r.l, r.p, naira(r.r)]))}
 <h3>Orders</h3>${table(['Order', 'Name', 'Email', 'Phone', 'Price', 'Status', 'Source', 'Form filled (Lagos)', 'Last activity'], rows.map(o => [`<a href="/admin/order/${o.token}">${o.ref}</a>`, esc(o.name), esc(o.email), o.phone, naira(o.price), o.status, esc(o.source), when(o.created), when(o.updated)]))}
-<h3>Settings</h3><form method="post" action="/admin/settings" class="grid">${Object.keys(defaults).map(k => `<label>${k}${k === 'deadline' ? ' (e.g. 2027-01-15T23:59+01:00)' : k === 'offer' ? ' (on/off)' : ''}<input name="${k}" value="${esc(c[k])}"></label>`).join('')}<button class="btn" onclick="return confirm('Save settings?')">Save</button></form></main>`);
+<h3>Settings</h3><form method="post" action="/admin/settings" class="grid">${Object.keys(defaults).map(k => `<label>${k}${k === 'deadline' ? ' (e.g. 2027-01-15T23:59+01:00)' : k === 'offer' ? ' (on/off)' : ''}<input name="${k}" value="${esc(c[k])}"></label>`).join('')}<button class="btn" onclick="return confirm('Save settings?')">Save</button></form></main>`, false, '', false);
 }
 function orderPage(o) {
   const wa = `https://wa.me/${o.phone}?text=${encodeURIComponent(`Hello ${o.name},\n\nThank you for purchasing ${TITLE.toUpperCase()}.\n${o.paid_at ? 'Your payment has been confirmed.\nYour ebook is ready for delivery.' : 'We are checking your payment.'}\nThank you for supporting Mr. Clarity.`)}`;
   const timeline = all('SELECT name, at FROM events WHERE token=? ORDER BY at', o.token);
-  return page('Order ' + o.ref, `<main class="narrow"><p><a href="/admin">Back</a></p><h2>${o.ref}</h2><p>${esc(o.name)}<br>${esc(o.email)}<br>+${o.phone}<br>${naira(o.price)}, ${o.status}<br>Form filled: ${when(o.created)}<br>Paid: ${o.paid_at || 'no'}<br>Delivered: ${o.delivered_at || 'no'}</p><p><a href="${wa}" target="_blank" rel="noopener">WhatsApp customer</a> · <a href="mailto:${esc(o.email)}">Email</a></p>
-<form method="post" onsubmit="return confirm('Apply this change?')"><label>Action<select name="action"><option value="">Save note only</option><option value="confirmed">Mark payment confirmed</option><option value="delivered">Mark delivered</option><option value="review">Flag for review</option><option value="cancelled">Cancel</option></select></label><label>Amount received (for confirmation)<input type="number" name="amount" value="${o.verified || o.price}"></label><label>Transaction reference<input name="txref" value="${esc(o.txref)}"></label><label>Internal notes<textarea name="notes">${esc(o.notes)}</textarea></label><button class="btn">Save</button></form><h3>Timeline</h3><ul>${timeline.map(e => `<li>${e.at.slice(0, 16)} ${e.name}</li>`).join('')}</ul></main>`);
+  return page('Order ' + o.ref, `<main class="narrow"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><a href="/admin">Back</a><form method="post" action="/admin/logout"><button class="btn" type="submit" style="padding:8px 16px;font-size:14px">Log out</button></form></div><h2>${o.ref}</h2><p>${esc(o.name)}<br>${esc(o.email)}<br>+${o.phone}<br>${naira(o.price)}, ${o.status}<br>Form filled: ${when(o.created)}<br>Paid: ${o.paid_at || 'no'}<br>Delivered: ${o.delivered_at || 'no'}</p><p><a href="${wa}" target="_blank" rel="noopener">WhatsApp customer</a> · <a href="mailto:${esc(o.email)}">Email</a></p>
+<form method="post" onsubmit="return confirm('Apply this change?')"><label>Action<select name="action"><option value="">Save note only</option><option value="confirmed">Mark payment confirmed</option><option value="delivered">Mark delivered</option><option value="review">Flag for review</option><option value="cancelled">Cancel</option></select></label><label>Amount received (for confirmation)<input type="number" name="amount" value="${o.verified || o.price}"></label><label>Transaction reference<input name="txref" value="${esc(o.txref)}"></label><label>Internal notes<textarea name="notes">${esc(o.notes)}</textarea></label><button class="btn">Save</button></form><h3>Timeline</h3><ul>${timeline.map(e => `<li>${e.at.slice(0, 16)} ${e.name}</li>`).join('')}</ul></main>`, false, '', false);
 }
 
 const hits = new Map();
@@ -189,15 +237,17 @@ async function handler(req, res) {
     const url = new URL(req.url, baseUrl || 'http://x'), p = url.pathname, post = req.method === 'POST', c = cfg();
     const jar = Object.fromEntries((req.headers.cookie || '').split('; ').filter(Boolean).map(x => { const i = x.indexOf('='); return i < 0 ? [x, ''] : [x.slice(0, i), x.slice(i + 1)]; }));
     const isHttps = isVercel || process.env.NODE_ENV === 'production' || (req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
-    const sameSite = isVercel ? 'SameSite=Lax; Secure' : isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
-    const cookies = [], cookie = (k, v) => { cookies.push(`${k}=${v}; Path=/; HttpOnly; ${sameSite}; Max-Age=${k === 'admin' ? 28800 : 2592000}`); res.setHeader('Set-Cookie', cookies); };
+    const sameSite = isVercel ? 'SameSite=Lax; Secure' : isHttps ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax';
+    const cookies = [];
+    const cookie = (k, v, maxAge) => { cookies.push(`${k}=${v}; Path=/; HttpOnly; ${sameSite}; Max-Age=${maxAge ?? (k === 'admin' ? 28800 : 2592000)}`); res.setHeader('Set-Cookie', cookies); };
     const sid = /^[a-f0-9]{16}$/.test(jar.sid) ? jar.sid : rand(8); if (sid !== jar.sid) cookie('sid', sid);
     const utm = ['source', 'medium', 'campaign', 'content', 'term'].map(k => url.searchParams.get('utm_' + k)).filter(Boolean).join('/').slice(0, 150);
     if (utm) cookie('src', encodeURIComponent(utm));
     const source = utm || decodeURIComponent(jar.src || '') || 'direct';
     const log = (name, token = '') => run('INSERT INTO events VALUES(?,?,?,?,?)', sid, name, token, source, now());
-    const send = (html, code = 200, type = 'text/html; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' }); res.end(html); };
-    const go = to => { res.writeHead(303, { Location: to }); res.end(); };
+    const send = (html, code = 200, type = 'text/html; charset=utf-8', extraHeaders = {}) => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', ...extraHeaders }); res.end(html); };
+    const sendAdmin = (html, code = 200) => send(html, code, 'text/html; charset=utf-8', { 'Cache-Control': 'no-store, no-cache, must-revalidate, private', 'Pragma': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
+    const go = to => { res.writeHead(303, { Location: to, 'Cache-Control': 'no-store' }); res.end(); };
     const find = t => one('SELECT * FROM orders WHERE token=?', t || '');
     const move = (o, st, from) => { if (from.includes(o.status)) run('UPDATE orders SET status=?, updated=? WHERE token=?', st, now(), o.token); };
     if (post && req.headers.origin) { const expectedHost = (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim(); let originHost = ''; try { originHost = new URL(req.headers.origin).host; } catch {} if (originHost !== expectedHost && originHost !== req.headers.host) return send('Forbidden', 403); }
@@ -220,41 +270,88 @@ async function handler(req, res) {
       if (name.length < 3 || name.length > 80 || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8,15}$/.test(phone) || (phone.startsWith('234') && phone.length !== 13) || !f.get('consent')) return send(checkout(c, { name, email }, 'Check your name, email, WhatsApp number and consent box.'), 400);
       let token = o?.token;
       if (o) run('UPDATE orders SET name=?,email=?,phone=?,updated=? WHERE token=?', name, email, phone, now(), token);
-      else { token = rand(16); run('INSERT INTO orders(token,ref,name,email,phone,price,status,source,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)', token, 'DI-' + rand(4).toUpperCase(), name, email, phone, c.price, 'new', source, now(), now()); log('lead', token); }
+      else {
+        token = rand(16);
+        const ref = 'DI-' + rand(4).toUpperCase();
+        run('INSERT INTO orders(token,ref,name,email,phone,price,status,source,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)', token, ref, name, email, phone, c.price, 'new', source, now(), now());
+        log('lead', token);
+        cookie('oai_lead', token, 600);
+        await sendCapiEvent('lead_created', { id: 'lead_' + ref, email, phone, name, customData: { type: 'customer_action' } });
+      }
       cookie('order', token); return go('/payment/' + token);
     }
     let m = p.match(/^\/(payment|order-status|reported)\/([a-f0-9]{32})$/);
     if (m) {
       const o = find(m[2]); if (!o) return send('Order not found', 404);
       if (m[1] === 'reported' && post) { move(o, 'reported', ['new', 'payment_viewed', 'whatsapp_clicked']); log('reported', o.token); return go('/order-status/' + o.token); }
-      if (m[1] === 'payment') { if (o.paid_at || o.status === 'cancelled') return go('/order-status/' + o.token); log('payment_view', o.token); move(o, 'payment_viewed', ['new']); return send(payment(c, o)); }
+      if (m[1] === 'payment') {
+        if (o.paid_at || o.status === 'cancelled') return go('/order-status/' + o.token);
+        log('payment_view', o.token);
+        move(o, 'payment_viewed', ['new']);
+        const fireLead = jar.oai_lead === o.token;
+        if (fireLead) cookie('oai_lead', '', 0);
+        return send(payment(c, o, fireLead));
+      }
       return send(status(c, o));
     }
     if (p === '/admin/login') {
       let err = '';
+      run('DELETE FROM sessions WHERE expires<=?', Date.now());
+      const hasAdmin = Boolean(one('SELECT 1 FROM admins'));
       if (post) {
-        if (limited('l' + ip, 8)) return send('Too many attempts. Wait 15 minutes.', 429);
-        const f = await body(req), a = one('SELECT * FROM admins WHERE email=?', (f.get('email') || '').toLowerCase());
-        if (a && crypto.timingSafeEqual(Buffer.from(scrypt(f.get('password') || '', a.salt)), Buffer.from(a.hash))) { const id = rand(32); run('INSERT INTO sessions VALUES(?,?)', id, Date.now() + 288e5); cookie('admin', id); return go('/admin'); }
-        err = 'Wrong email or password.';
+        if (limited('l' + ip, 8)) return sendAdmin('Too many attempts. Wait 15 minutes.', 429);
+        if (!hasAdmin) {
+          err = 'Admin account is not configured yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) on the server.';
+        } else {
+          const f = await body(req), a = one('SELECT * FROM admins WHERE email=?', (f.get('email') || '').trim().toLowerCase());
+          if (a) {
+            const candidate = Buffer.from(scrypt(f.get('password') || '', a.salt));
+            const stored = Buffer.from(a.hash);
+            if (candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored)) {
+              if (jar.admin && /^[a-f0-9]{64}$/.test(jar.admin)) run('DELETE FROM sessions WHERE id=?', jar.admin);
+              const id = rand(32);
+              run('INSERT INTO sessions VALUES(?,?)', id, Date.now() + 288e5);
+              cookie('admin', id);
+              return go('/admin');
+            }
+          }
+          err = 'Wrong email or password.';
+        }
+      } else if (!hasAdmin) {
+        err = 'Admin account is not configured yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) on the server.';
       }
-      return send(page('Admin login', `<main class="narrow"><h2>Admin login</h2><p>${err}</p><form method="post"><label>Email<input type="email" name="email" required></label><label>Password<input type="password" name="password" required></label><button class="btn">Log in</button></form></main>`));
+      return sendAdmin(page('Admin login', `<main class="narrow"><h2>Admin login</h2><p role="alert">${esc(err)}</p><form method="post"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="btn">Log in</button></form></main>`, false, '', false));
     }
     if (p.startsWith('/admin')) {
-      if (!one('SELECT 1 FROM sessions WHERE id=? AND expires>?', jar.admin || '', Date.now())) return go('/admin/login');
+      run('DELETE FROM sessions WHERE expires<=?', Date.now());
+      const adminToken = /^[a-f0-9]{64}$/.test(jar.admin || '') ? jar.admin : '';
+      const authed = adminToken && Boolean(one('SELECT 1 FROM sessions WHERE id=? AND expires>?', adminToken, Date.now()));
+      if (!authed) return post ? sendAdmin('Unauthorized', 401) : go('/admin/login');
+      if (p === '/admin/logout' && post) {
+        run('DELETE FROM sessions WHERE id=?', adminToken);
+        cookie('admin', '', 0);
+        return go('/admin/login');
+      }
       if (p === '/admin/settings' && post) { const f = await body(req); for (const k of Object.keys(defaults)) if (f.has(k)) { const v = f.get(k).trim(); if (['regular', 'promo'].includes(k) && !(Number.isInteger(+v) && +v > 0)) continue; if (k === 'deadline' && v && isNaN(Date.parse(v))) continue; run('UPDATE settings SET v=? WHERE k=?', v, k); } return go('/admin'); }
       if ((m = p.match(/^\/admin\/order\/([a-f0-9]{32})$/))) {
-        const o = find(m[1]); if (!o) return send('Not found', 404);
-        if (!post) return send(orderPage(o));
+        const o = find(m[1]); if (!o) return sendAdmin('Not found', 404);
+        if (!post) return sendAdmin(orderPage(o));
         const f = await body(req), a = f.get('action'), t = now();
-        run('UPDATE orders SET notes=?,txref=?,updated=? WHERE token=?', f.get('notes'), f.get('txref'), t, o.token);
+        const notes = String(f.get('notes') || '').slice(0, 2000);
+        const txref = String(f.get('txref') || '').slice(0, 120);
+        run('UPDATE orders SET notes=?,txref=?,updated=? WHERE token=?', notes, txref, t, o.token);
         const set = (sql, ...v) => { run(`UPDATE orders SET ${sql} WHERE token=?`, ...v, o.token); log(a, o.token); };
-        if (a === 'confirmed' && !o.paid_at && +f.get('amount') > 0) set("status='confirmed',paid_at=?,verified=?", t, Math.round(+f.get('amount')));
+        const amt = Math.round(Number(f.get('amount')));
+        if (a === 'confirmed' && !o.paid_at && Number.isFinite(amt) && amt > 0) {
+          set("status='confirmed',paid_at=?,verified=?", t, amt);
+          await sendCapiEvent('order_created', { id: 'order_' + o.ref, email: o.email, phone: o.phone, name: o.name, customData: { value: amt, currency: 'NGN' } });
+        }
         if (a === 'delivered' && o.paid_at && o.status !== 'cancelled') set("status='delivered',delivered_at=?", t);
         if (['review', 'cancelled'].includes(a)) set('status=?', a);
         return go(p);
       }
-      if (p === '/admin') return send(admin(c, url.searchParams));
+      if (p === '/admin') return sendAdmin(admin(c, url.searchParams));
+      return sendAdmin('Not found', 404);
     }
     send('Page not found', 404);
   } catch (e) { console.error(e); if (!res.headersSent) res.writeHead(500); res.end('Something went wrong. Please try again.'); }
