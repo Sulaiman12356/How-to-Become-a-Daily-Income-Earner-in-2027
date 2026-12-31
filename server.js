@@ -1,7 +1,9 @@
 // Needs Node 22.13+ (built-in SQLite). No npm packages.
-const http = require('node:http'), fs = require('node:fs'), crypto = require('node:crypto');
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync(process.env.DB_FILE || 'data.db');
+const isVercel = Boolean(process.env.VERCEL);
+const dbFile = process.env.DB_FILE || (isVercel ? path.join('/tmp', 'data.db') : path.join(__dirname, 'data.db'));
+const db = new DatabaseSync(dbFile);
 db.exec(`
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS admins(email TEXT PRIMARY KEY, salt TEXT, hash TEXT);
@@ -67,9 +69,18 @@ section.hero{background:#101010;color:#fff}.hero h1{background:none;padding:0;li
 .hero h1 mark,.hero h3 mark{background:#ffd600;color:#101010;text-decoration:none;padding:0 10px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .hero .shot{border-color:#ffd600}.hero .buy{background:none;border-color:#ffd600;color:#fff}.hero .price,.hero .price mark{color:#fff;text-decoration:none}.hero .small{color:#ccc}
 .hero .ticks li{background:none;border:1px solid #ffd600}.hero .steps b{background:#ffd600;color:#101010}`;
-const page = (title, body, index) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+function siteUrl(req) {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, '');
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/\/+$/, '');
+  if (process.env.VERCEL_URL) return 'https://' + process.env.VERCEL_URL.replace(/\/+$/, '');
+  if (!req) return '';
+  const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+  const host = (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  return host ? `${proto}://${host}` : '';
+}
+const page = (title, body, index, baseUrl = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <meta name="description" content="Discover practical ways to build consistent income, start with little capital, find customers and manage your money with Mr. Clarity's 55-page ebook.">
-${index ? `<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="A practical 55-page ebook by Mr. Clarity."><meta property="og:image" content="${esc(process.env.SITE_URL || '')}/cover.png"><meta name="twitter:card" content="summary_large_image">` : '<meta name="robots" content="noindex">'}
+${index ? `<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="A practical 55-page ebook by Mr. Clarity."><meta property="og:image" content="${esc(baseUrl)}/cover.png"><meta name="twitter:card" content="summary_large_image">` : '<meta name="robots" content="noindex">'}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Anton&family=Montserrat:wght@700;800&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>${body}
 <footer class="small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} Onifade Sulaiman · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://wa.me/${esc(cfg().whatsapp)}">Support</a></footer></body></html>`;
 
@@ -77,7 +88,7 @@ const sec = (h, inner, cls = '') => `<section class="${cls}"><div><h2>${h}</h2>$
 const cards = (list, cls = '') => `<div class="grid">${list.map(([h, t], i) => `<div class="card ${cls}">${cls === 'pain' ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>` : ''}<h3>${h}</h3><p>${t}</p></div>`).join('')}</div>`;
 const ICONS = ['M12 7v5l3 2M3 12a9 9 0 1018 0 9 9 0 10-18 0','M4 5h16v11H9l-5 4z','M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3v6','M9 18h6M10 21h4M7 10a5 5 0 1110 0c0 3-2 3-2 5H9c0-2-2-2-2-5','M4 10v4l12 5V5zM19 9v6','M3 7l6 6 4-4 8 8M21 11v6h-6'];
 const ul = s => `<ul>${s.split('|').map(x => `<li>${x}</li>`).join('')}</ul>`;
-function landing(c) {
+function landing(c, baseUrl = '') {
   const btn = (text, at) => `<p><a class="btn" href="/checkout?cta=${at}">${text}</a></p>`;
   const buy = `GET THE BOOK FOR ${naira(c.price)}`;
   const save = c.regular - c.price;
@@ -99,7 +110,7 @@ sec('What you can check before buying', '<p>Ten chapters, a 30-day plan and prac
 `<section><div class="card offer narrow" style="margin:auto"><h2>${TITLE}</h2>${prices}${urgency}${btn(`SECURE MY COPY FOR ${naira(c.price)}`, 'pricing')}<p class="small">One-time payment. No subscription. Digital PDF.</p></div></section>` +
 sec('Questions people ask', [['Can I use it with no money?', 'It covers options needing little or no capital. Some still need time, internet, skills or other resources.'], ['Can I read it on my phone?', 'Yes. Phone, tablet or computer.'], ['Will I make money every day?', 'No guarantee. Results depend on your actions, skills, circumstances and opportunities.'], ['How many pages?', '55.'], ['Is it only for students?', 'No. Graduates, salary earners, freelancers and business owners can use it too.'], ['How do I receive it?', 'Fill the form, pay by transfer and send your receipt on WhatsApp. It is delivered after verification.'], ['Can I print it?', 'Yes, for personal use, unless the seller states otherwise.'], ['Is it a physical book?', 'No. It is a PDF.'], ['Will the price stay the same?', `Today it is ${naira(c.price)}. It may be reviewed or increased.`], ['What if I need help?', 'Use the WhatsApp support link below.'], ['Are refunds available?', 'Please ask the seller about refund eligibility before you buy.']].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(''), 'alt') +
 sec('You can keep waiting for the perfect time, or you can start building today.', `<div class="grid">${cover}<div><p>Buying is only the first step. Applying it is what matters.</p>${prices}${btn(`GET MY COPY FOR ${naira(c.price)}`, 'final')}<p class="small">One-time payment. Digital ebook. Manual payment verification.</p><p>"Start small, but start. Clarity grows when you move." Mr. Clarity</p></div></div>`) +
-`<div class="sticky"><a class="btn" href="/checkout?cta=sticky">${buy}</a></div><script>const e=document.getElementById('cd');if(e)setInterval(()=>{let s=Math.floor((Date.parse(e.dataset.end)-Date.now())/1000);if(s<0)return location.reload();e.textContent=Math.floor(s/3600)+'h '+Math.floor(s/60)%60+'m '+s%60+'s'},1000)</script>`, true);
+`<div class="sticky"><a class="btn" href="/checkout?cta=sticky">${buy}</a></div><script>const e=document.getElementById('cd');if(e)setInterval(()=>{let s=Math.floor((Date.parse(e.dataset.end)-Date.now())/1000);if(s<0)return location.reload();e.textContent=Math.floor(s/3600)+'h '+Math.floor(s/60)%60+'m '+s%60+'s'},1000)</script>`, true, baseUrl);
 }
 
 function checkout(c, o = {}, err = '') {
@@ -158,14 +169,28 @@ function orderPage(o) {
 
 const hits = new Map();
 const limited = (key, max) => { const t = Date.now(), a = (hits.get(key) || []).filter(x => t - x < 9e5); a.push(t); hits.set(key, a); return a.length > max; };
-const body = req => new Promise((ok, no) => { let d = ''; req.on('data', x => { d += x; if (d.length > 2e4) { req.destroy(); no(Error('Too large')); } }); req.on('end', () => ok(new URLSearchParams(d))); req.on('error', no); });
+const body = req => {
+  if (req.body !== undefined) {
+    if (req.body instanceof URLSearchParams) return Promise.resolve(req.body);
+    if (typeof req.body === 'string' || Buffer.isBuffer(req.body)) return Promise.resolve(new URLSearchParams(req.body.toString()));
+    if (req.body && typeof req.body === 'object') return Promise.resolve(new URLSearchParams(Object.entries(req.body).map(([k, v]) => [k, String(v ?? '')])));
+  }
+  return new Promise((ok, no) => { let d = ''; req.on('data', x => { d += x; if (d.length > 2e4) { req.destroy(); no(Error('Too large')); } }); req.on('end', () => ok(new URLSearchParams(d))); req.on('error', no); });
+};
 
-http.createServer(async (req, res) => {
+const readAsset = name => {
+  const pub = path.join(__dirname, 'public', name);
+  return fs.readFileSync(fs.existsSync(pub) ? pub : path.join(__dirname, name));
+};
+
+async function handler(req, res) {
   try {
-    const url = new URL(req.url, 'http://x'), p = url.pathname, post = req.method === 'POST', c = cfg();
-    const jar = Object.fromEntries((req.headers.cookie || '').split('; ').map(x => x.split('=')));
-    const isHttps = process.env.NODE_ENV === 'production' || (req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
-    const cookies = [], cookie = (k, v) => { cookies.push(`${k}=${v}; Path=/; HttpOnly; ${isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax'}; Max-Age=${k === 'admin' ? 28800 : 2592000}`); res.setHeader('Set-Cookie', cookies); };
+    const baseUrl = siteUrl(req);
+    const url = new URL(req.url, baseUrl || 'http://x'), p = url.pathname, post = req.method === 'POST', c = cfg();
+    const jar = Object.fromEntries((req.headers.cookie || '').split('; ').filter(Boolean).map(x => { const i = x.indexOf('='); return i < 0 ? [x, ''] : [x.slice(0, i), x.slice(i + 1)]; }));
+    const isHttps = isVercel || process.env.NODE_ENV === 'production' || (req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+    const sameSite = isVercel ? 'SameSite=Lax; Secure' : isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
+    const cookies = [], cookie = (k, v) => { cookies.push(`${k}=${v}; Path=/; HttpOnly; ${sameSite}; Max-Age=${k === 'admin' ? 28800 : 2592000}`); res.setHeader('Set-Cookie', cookies); };
     const sid = /^[a-f0-9]{16}$/.test(jar.sid) ? jar.sid : rand(8); if (sid !== jar.sid) cookie('sid', sid);
     const utm = ['source', 'medium', 'campaign', 'content', 'term'].map(k => url.searchParams.get('utm_' + k)).filter(Boolean).join('/').slice(0, 150);
     if (utm) cookie('src', encodeURIComponent(utm));
@@ -176,13 +201,13 @@ http.createServer(async (req, res) => {
     const find = t => one('SELECT * FROM orders WHERE token=?', t || '');
     const move = (o, st, from) => { if (from.includes(o.status)) run('UPDATE orders SET status=?, updated=? WHERE token=?', st, now(), o.token); };
     if (post && req.headers.origin) { const expectedHost = (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim(); let originHost = ''; try { originHost = new URL(req.headers.origin).host; } catch {} if (originHost !== expectedHost && originHost !== req.headers.host) return send('Forbidden', 403); }
-    const ip = req.socket.remoteAddress;
+    const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
 
-    if (p === '/') { log('view'); return send(landing(c)); }
-    if (p === '/author.jpg') return send(fs.readFileSync(__dirname + '/author.jpg'), 200, 'image/jpeg');
-    if (p === '/cover.png') return send(fs.readFileSync(__dirname + '/cover.png'), 200, 'image/png');
-    if (p === '/robots.txt') return send('User-agent: *\nDisallow: /admin\nDisallow: /payment\nDisallow: /order-status\nSitemap: ' + (process.env.SITE_URL || '') + '/sitemap.xml', 200, 'text/plain');
-    if (p === '/sitemap.xml') return send(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(process.env.SITE_URL || '')}/</loc></url></urlset>`, 200, 'application/xml');
+    if (p === '/') { log('view'); return send(landing(c, baseUrl)); }
+    if (p === '/author.jpg') return send(readAsset('author.jpg'), 200, 'image/jpeg');
+    if (p === '/cover.png') return send(readAsset('cover.png'), 200, 'image/png');
+    if (p === '/robots.txt') return send('User-agent: *\nDisallow: /admin\nDisallow: /payment\nDisallow: /order-status\nSitemap: ' + baseUrl + '/sitemap.xml', 200, 'text/plain');
+    if (p === '/sitemap.xml') return send(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(baseUrl)}/</loc></url></urlset>`, 200, 'application/xml');
     if (p === '/privacy') return send(page('Privacy policy', '<main class="narrow"><h2>Privacy policy</h2><p>We collect your name, email, WhatsApp number, order details and basic first-party visit data (cookies and campaign tags) to process orders, deliver the ebook, support you and improve this site. Only the seller and authorised administrators can access it. It is protected by restricted login. We do not sell it or share it for unrelated marketing. To correct or delete your data, or to contact the seller, use the WhatsApp support link.</p></main>'));
     if (p === '/terms') return send(page('Terms of purchase', '<main class="narrow"><h2>Terms of purchase</h2><p>This is a 55-page PDF ebook for your personal use. It is protected by copyright; do not resell or redistribute it. Payment is by bank transfer and checked manually. The ebook is sent by WhatsApp or email after confirmation. No earnings are guaranteed. Ask about refund eligibility before buying. For support, use the WhatsApp link.</p></main>'));
     if (p === '/event' && post) { const n = url.searchParams.get('n'), o = find(url.searchParams.get('t')); if (['form_start', 'copy', 'whatsapp'].includes(n) && !limited('e' + ip, 100)) { log(n, o?.token); if (o && n === 'whatsapp') move(o, 'whatsapp_clicked', ['new', 'payment_viewed']); } return send('', 204); }
@@ -233,4 +258,11 @@ http.createServer(async (req, res) => {
     }
     send('Page not found', 404);
   } catch (e) { console.error(e); if (!res.headersSent) res.writeHead(500); res.end('Something went wrong. Please try again.'); }
-}).listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('Running on port ' + (Number(process.env.PORT) || 3000)));
+}
+
+module.exports = handler;
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  http.createServer(handler).listen(port, '0.0.0.0', () => console.log('Running on port ' + port));
+}
