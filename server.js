@@ -78,42 +78,150 @@ function cfg() {
   return s;
 }
 
-const CSS = `*{box-sizing:border-box}body{margin:0;font:17px/1.65 Inter,system-ui,sans-serif;color:#101010;background:#fff}
-h1,h2,h3{font-family:Montserrat,sans-serif;line-height:1.2}h1{font-size:clamp(32px,5vw,54px)}h2{font-size:clamp(28px,4vw,40px)}
-section{padding:56px 20px}section>div,main{max-width:1040px;margin:auto}main{padding:24px 20px}.narrow{max-width:520px}.alt{background:#f5f5f5}
-.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));align-items:start}
-.card{background:#fff;border:1px solid #e4e4e4;border-radius:10px;padding:20px}.pain{border-top:4px solid #ffd600}.offer{background:#fff4b3;text-align:center}
-img{max-width:100%;border-radius:10px}mark{background:linear-gradient(transparent 62%,#ffd600 62%)}
-.btn{display:inline-block;background:#ffd600;color:#101010;border:0;border-radius:8px;padding:15px 26px;font:700 17px Montserrat,sans-serif;text-decoration:none;cursor:pointer}
-.btn:hover{background:#f0c900}.small,small{color:#555;font-size:14px}.price{font-size:40px;font-weight:800}
-input,select,textarea{width:100%;padding:13px;font:inherit;border:1px solid #999;border-radius:8px;margin:4px 0 14px}input[type=checkbox]{width:auto}
-details{border-bottom:1px solid #ddd;padding:14px 0}summary{font-weight:600;cursor:pointer}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left;white-space:nowrap}
-.bar{background:#ffd600;height:10px}.sticky{display:none}
-@media(max-width:700px){.btn{width:100%;text-align:center}.sticky{display:block;position:sticky;bottom:0;background:#fff;padding:10px;border-top:1px solid #ddd}}
-header{padding:12px 20px;border-bottom:1px solid #ddd}header>div{max-width:1040px;margin:auto;display:flex;justify-content:space-between;align-items:center;font:800 20px Montserrat,sans-serif}header .btn{width:auto;padding:9px 18px;font-size:14px}
-section{padding:80px 20px;background:#fff;border-bottom:1px solid #eee}.alt{background:#fff}h2{margin-top:0;max-width:760px}h2:after{content:"";display:block;width:72px;height:5px;background:#101010;margin-top:14px}
-section:nth-of-type(14){background:#101010;color:#fff}section:nth-of-type(14) h2:after{background:#fff}section:nth-of-type(14) .small{color:#ccc}
-mark{background:none;color:inherit;text-decoration:underline;text-underline-offset:6px}
-.card{color:#101010;box-shadow:0 10px 24px #00000012}.card h2{margin:0 auto 10px}.card h2:after{margin-inline:auto}
-.pain{border-top:4px solid #101010}.offer{background:#fff;border:3px solid #101010;box-shadow:10px 10px 0 #101010}
-.pain svg{width:44px;height:44px;padding:9px;border-radius:50%;background:#101010;fill:none;stroke:#fff;stroke-width:2}
-.shot{width:100%;box-shadow:0 18px 40px #00000026}.bar{background:#101010}
-details{border:1px solid #ddd;border-left:5px solid #101010;border-radius:8px;padding:16px 18px;margin:10px 0}
-li{margin:8px 0}footer{background:#101010;color:#fff!important}footer a{color:#fff}
-@media(max-width:700px){section{padding:52px 20px}}
-header{background:#ffd600;border:0}header .btn,.hero .btn{background:#101010;color:#fff}
-.hero{background:#ffd600;text-align:center;padding-top:24px}.hero>div{max-width:780px}.hero .shot{max-width:440px;border:6px solid #101010;box-shadow:0 24px 48px #00000055}
-h1{background:#101010;color:#fff;text-transform:uppercase;font:400 clamp(32px,6vw,58px)/1.25 Anton,Impact,sans-serif;letter-spacing:1px;padding:28px 20px;border-radius:14px;margin:36px 0 18px}
-.buy{background:#fff;border:3px solid #101010;border-radius:16px;padding:8px 20px;max-width:520px;margin:24px auto}
-.ticks{list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.ticks li{background:#fff;border-radius:30px;padding:6px 16px;font-weight:600;margin:0}.ticks li:before{content:"✓ "}
-.steps{display:flex;gap:10px;justify-content:center}.steps p{flex:1;font-size:14px;font-weight:600}.steps b{display:block;width:38px;height:38px;line-height:38px;margin:0 auto 6px;border-radius:50%;background:#101010;color:#ffd600}
-h2:after,section:nth-of-type(14) h2:after{background:#ffd600}.card,.pain{border:2px solid #ffd600;border-top-width:6px}.pain svg{background:#ffd600;stroke:#101010}.shot{border-radius:12px}section:not(.hero) .shot{border:4px solid #ffd600}
-.offer{border:4px solid #ffd600;box-shadow:10px 10px 0 #ffd600}details{border:2px solid #ffd600;border-left-width:8px}li::marker{color:#e0bc00}
-header{background:#101010;color:#fff;border-bottom:1px solid #333}header .btn,.hero .btn{background:#ffd600;color:#101010}
-section.hero{background:#101010;color:#fff}.hero h1{background:none;padding:0;line-height:1.45}
-.hero h1 mark,.hero h3 mark{background:#ffd600;color:#101010;text-decoration:none;padding:0 10px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.hero .shot{border-color:#ffd600}.hero .buy{background:none;border-color:#ffd600;color:#fff}.hero .price,.hero .price mark{color:#fff;text-decoration:none}.hero .small{color:#ccc}
-.hero .ticks li{background:none;border:1px solid #ffd600}.hero .steps b{background:#ffd600;color:#101010}`;
+const CSS = `*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:17px/1.68 Inter,system-ui,-apple-system,sans-serif;color:#141414;background:#fff;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-family:Montserrat,system-ui,sans-serif;line-height:1.18;margin:0 0 14px}
+h1{font-size:clamp(30px,5.2vw,54px);letter-spacing:-0.015em}
+h2{font-size:clamp(26px,4vw,38px);letter-spacing:-0.02em}
+h3{font-size:20px;letter-spacing:-0.01em}
+p{margin:0 0 16px}
+a{color:inherit}
+section{padding:76px 20px;border-bottom:1px solid #ececec;background:#fff}
+section>div,main{max-width:1060px;margin:0 auto}
+main{padding:32px 20px 64px}
+.narrow{max-width:560px}
+.alt{background:#f7f7f4}
+.dark{background:#101010;color:#fff;border-bottom:1px solid #222}
+.dark .small,.dark small{color:#bdbdbd}
+.dark h2:after{background:#ffd600}
+.sec-head{max-width:740px;margin-bottom:34px}
+.eyebrow{display:inline-block;font:700 12px/1 Montserrat,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#101010;background:#ffd600;padding:6px 12px;border-radius:4px;margin-bottom:14px}
+h2:after{content:"";display:block;width:64px;height:4px;background:#ffd600;margin-top:14px;border-radius:2px}
+.lead-copy{font-size:18px;color:#444;max-width:680px}
+.dark .lead-copy{color:#d0d0d0}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));align-items:stretch}
+.grid-2{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:center}
+.card{background:#fff;border:1px solid #e6e4d8;border-top:4px solid #ffd600;border-radius:12px;padding:24px;box-shadow:0 8px 24px #0000000a;transition:transform .18s ease,box-shadow .18s ease}
+.card:hover{transform:translateY(-2px);box-shadow:0 14px 32px #00000014}
+.card p:last-child,.card ul:last-child{margin-bottom:0}
+.pain svg{width:44px;height:44px;padding:10px;border-radius:10px;background:#101010;fill:none;stroke:#ffd600;stroke-width:2;margin-bottom:14px}
+.step-card{background:#fff;border:1px solid #e6e4d8;border-radius:12px;padding:22px;position:relative;box-shadow:0 6px 18px #00000008}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#101010;color:#ffd600;font:800 18px Montserrat,sans-serif;margin-bottom:12px}
+.tool-card{background:#191919;border:1px solid #2e2e2e;border-top:4px solid #ffd600;border-radius:12px;padding:24px;color:#fff}
+.tool-card .tag{display:inline-block;font:700 11px/1 Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:#101010;background:#ffd600;padding:5px 9px;border-radius:4px;margin-bottom:12px}
+.tool-card p{color:#cfcfcf;margin:0}
+.for-card{border-top-width:5px}
+.for-yes{border-top-color:#16a34a}
+.for-no{border-top-color:#dc2626}
+.check-list{list-style:none;padding:0;margin:0}
+.check-list li{position:relative;padding-left:28px;margin:10px 0}
+.check-list li:before{content:"✓";position:absolute;left:0;top:0;font-weight:800;color:#16a34a}
+.x-list{list-style:none;padding:0;margin:0}
+.x-list li{position:relative;padding-left:28px;margin:10px 0;color:#4a4a4a}
+.x-list li:before{content:"✕";position:absolute;left:0;top:0;font-weight:800;color:#dc2626}
+.dark .check-list li:before{color:#ffd600}
+.stuck-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));margin:22px 0}
+.stuck-item{background:#fff;border:1px solid #e6e4d8;border-left:4px solid #101010;border-radius:8px;padding:14px 16px;font-weight:600;display:flex;gap:12px;align-items:flex-start}
+.stuck-item b{color:#b45309;font-family:Montserrat,sans-serif;min-width:22px}
+.time-card{border-top-color:#101010;background:#fafaf8}
+.time-card .label{display:inline-block;font:800 12px/1 Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#ffd600;background:#101010;padding:6px 10px;border-radius:4px;margin-bottom:12px}
+.offer{background:#101010;color:#fff;border:3px solid #ffd600;border-radius:16px;padding:34px 28px;text-align:center;box-shadow:0 20px 50px #00000026}
+.offer h2{margin:0 auto 12px;color:#fff}
+.offer h2:after{margin-inline:auto;background:#ffd600}
+.offer .small{color:#cfcfcf}
+.save-badge{display:inline-block;background:#ffd600;color:#101010;font:800 13px/1 Montserrat,sans-serif;padding:7px 14px;border-radius:999px;margin-bottom:12px;letter-spacing:.03em;text-transform:uppercase}
+.price{font-size:clamp(38px,6vw,50px);font-weight:800;font-family:Montserrat,sans-serif;line-height:1.1;margin:6px 0}
+.old-price{color:#9ca3af;font-size:18px;text-decoration:line-through;margin:0}
+.offer .check-list{text-align:left;max-width:380px;margin:20px auto 24px;border-top:1px solid #2b2b2b;padding-top:16px}
+.offer-timer{display:inline-flex;align-items:center;gap:8px;background:#1d1d1d;border:1px solid #ffd60066;border-radius:8px;padding:8px 14px;margin:10px 0 18px;font:700 14px/1 Montserrat,sans-serif;color:#ffd600;font-variant-numeric:tabular-nums}
+.compare{width:100%;border-collapse:collapse;margin-top:20px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px #0000000a}
+.compare th,.compare td{padding:16px 18px;border-bottom:1px solid #ececec;text-align:left;white-space:normal}
+.compare th{background:#101010;color:#fff;font:700 14px Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.05em}
+.compare th.hl{background:#ffd600;color:#101010}
+.compare tr:last-child td{border-bottom:0}
+.topbar{background:#ffd600;color:#101010;padding:10px 14px;text-align:center;font:700 13px/1.3 Montserrat,sans-serif;position:sticky;top:0;z-index:40;border-bottom:2px solid #101010;box-shadow:0 4px 14px #00000022}
+.topbar-inner{max-width:1060px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.topbar-label{text-transform:uppercase;letter-spacing:.06em;font-weight:800}
+.cd-boxes{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.cd-box{background:#101010;color:#ffd600;padding:4px 8px;border-radius:6px;min-width:44px;font:800 14px/1.2 Montserrat,sans-serif}
+.cd-sep{font-weight:800;color:#101010}
+header{background:#101010;color:#fff;padding:14px 20px;border-bottom:1px solid #262626}
+header>div{max-width:1060px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font:800 20px Montserrat,sans-serif;letter-spacing:-0.02em;text-decoration:none;color:#fff}
+.brand span{color:#ffd600}
+.nav-links{display:flex;gap:18px;align-items:center;font:600 14px Inter,sans-serif;color:#d6d6d6}
+.nav-links a{text-decoration:none}.nav-links a:hover{color:#ffd600}
+.hero{background:radial-gradient(ellipse at 50% 65%,#ffd60024 0%,#101010 58%);background-color:#101010;color:#fff;text-align:center;padding:64px 20px 72px;border-bottom:1px solid #242424}
+.hero>div{max-width:820px;margin:0 auto}
+.hero-kicker{display:inline-block;border:1px solid #ffd60070;color:#ffd600;font:700 12px/1 Montserrat,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:7px 14px;border-radius:999px;margin-bottom:22px}
+.hero h1{font:400 clamp(32px,5.8vw,58px)/1.28 Anton,Impact,sans-serif;letter-spacing:.015em;text-transform:uppercase;color:#fff;margin:0 0 18px}
+.hero h1 mark,.hero h3 mark{background:#ffd600;color:#101010;text-decoration:none;padding:2px 10px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.hero h3{font:700 clamp(20px,3vw,26px)/1.38 Montserrat,sans-serif;color:#f5f5f5;margin:0 0 16px}
+.hero-body{font-size:clamp(17px,2.2vw,19px);color:#d4d4d4;max-width:650px;margin:0 auto 38px;line-height:1.68}
+.hero-cover-wrap{display:inline-block;position:relative;margin-top:4px}
+.hero .shot{max-width:min(400px,86vw);border:5px solid #ffd600;border-radius:14px;box-shadow:0 28px 64px #00000099,0 0 0 1px #ffffff14}
+.highlights{background:#191919;color:#fff;padding:22px 20px;border-bottom:3px solid #ffd600}
+.highlights>div{max-width:1060px;margin:0 auto;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));text-align:center}
+.highlights strong{display:block;font:800 18px Montserrat,sans-serif;color:#ffd600}
+.highlights span{font-size:13px;color:#cfcfcf}
+img{max-width:100%;height:auto;border-radius:10px;display:block;margin-inline:auto}
+.shot{width:100%;border-radius:12px;border:4px solid #ffd600;box-shadow:0 18px 40px #00000022}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#ffd600;color:#101010;border:0;border-radius:10px;padding:16px 30px;font:800 16px/1.25 Montserrat,sans-serif;text-decoration:none;cursor:pointer;letter-spacing:.01em;box-shadow:0 8px 20px #ffd60038;transition:transform .15s ease,background .15s ease,box-shadow .15s ease}
+.btn:hover{background:#f2c900;transform:translateY(-1px);box-shadow:0 12px 26px #ffd6004a}
+.btn-full{width:100%}
+.btn-wa{background:#16a34a;color:#fff;box-shadow:0 8px 22px #16a34a40}
+.btn-wa:hover{background:#15803d;box-shadow:0 12px 28px #16a34a55}
+.btn-copy{background:#101010;color:#ffd600;box-shadow:none;padding:12px 22px;font-size:14px}
+.btn-copy:hover{background:#222;color:#ffd600}
+.small,small{color:#555;font-size:14px}
+.author-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.author-tags span{background:#f0eee2;border:1px solid #dfd9be;color:#222;font:600 13px Inter,sans-serif;padding:5px 12px;border-radius:999px}
+details{background:#fff;border:1px solid #e4e1d3;border-left:5px solid #ffd600;border-radius:10px;padding:16px 20px;margin:10px 0;transition:border-color .15s}
+details[open]{border-color:#101010;border-left-color:#ffd600}
+summary{font:700 16px/1.4 Montserrat,sans-serif;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:800 20px/1 Montserrat,sans-serif;color:#101010;background:#ffd600;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+details[open] summary:after{content:"−"}
+details p{margin:12px 0 0;color:#444;font-size:15.5px}
+.ch-num{display:inline-block;background:#101010;color:#ffd600;font:700 11px/1 Montserrat,sans-serif;padding:5px 8px;border-radius:4px;margin-right:10px;letter-spacing:.05em;text-transform:uppercase;vertical-align:middle}
+label{display:block;font:600 14px Inter,sans-serif;color:#222}
+input,select,textarea{width:100%;padding:14px 15px;font:inherit;border:1.5px solid #c9c9c9;border-radius:10px;margin:6px 0 16px;background:#fff;color:#101010;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#101010;box-shadow:0 0 0 3px #ffd60066}
+input[type=checkbox]{width:auto}
+.checkout-card{background:#fafaf7;border:1.5px solid #e6e4d8;border-radius:14px;padding:18px;display:flex;gap:16px;align-items:center;margin-bottom:22px}
+.checkout-card img{width:78px;border:2px solid #ffd600;border-radius:8px;margin:0;flex-shrink:0}
+.form-card{background:#fff;border:2px solid #101010;border-radius:16px;padding:26px;box-shadow:0 16px 36px #00000012}
+.auto-note{display:flex;align-items:center;gap:8px;background:#f4fce3;border:1px solid #d8f5a2;color:#2b5400;padding:10px 14px;border-radius:8px;font-size:13.5px;margin-bottom:18px}
+.pay-card{background:#fff;border:3px solid #101010;border-top:8px solid #1DCF9F;border-radius:16px;padding:26px;box-shadow:0 18px 42px #00000014;margin:20px 0 24px}
+.pay-row{padding:14px 0;border-bottom:1px dashed #dcdcdc;text-align:center}
+.pay-row:last-of-type{border-bottom:0}
+.pay-label{font:700 12px/1 Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:#555;margin-bottom:8px}
+.opay-brand{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.opay-word{font:800 28px/1 Montserrat,sans-serif;color:#210F60;letter-spacing:-0.02em}
+.acct-num{font:800 clamp(30px,7vw,42px)/1.1 Montserrat,sans-serif;color:#101010;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin:4px 0}
+.acct-name{font:800 clamp(19px,4vw,24px)/1.25 Montserrat,sans-serif;color:#101010;margin:4px 0}
+.pay-steps{background:#f7f7f4;border-radius:12px;padding:18px 20px 18px 36px;margin:20px 0}
+.pay-steps li{margin:8px 0;font-weight:500}
+.order-meta{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));background:#101010;color:#fff;padding:16px 18px;border-radius:12px;margin:16px 0}
+.order-meta span{display:block;font-size:12px;color:#b8b8b8;text-transform:uppercase;letter-spacing:.06em}
+.order-meta strong{font:800 16px Montserrat,sans-serif;color:#ffd600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left;white-space:nowrap}
+.bar{background:#101010;height:10px;border-radius:4px}
+footer{background:#101010;color:#d0d0d0!important;padding:34px 20px;border-top:1px solid #242424}
+footer a{color:#ffd600;text-decoration:none}
+footer a:hover{text-decoration:underline}
+.sticky{display:none}
+@media(max-width:720px){
+  section{padding:52px 18px}
+  .hero{padding:44px 18px 54px}
+  .btn{width:100%}
+  .nav-links .hide-sm{display:none}
+  .offer{padding:26px 20px}
+  .sticky{display:block;position:fixed;left:0;right:0;bottom:0;background:#101010;padding:10px 14px;border-top:2px solid #ffd600;z-index:35;transform:translateY(110%);transition:transform .25s ease;box-shadow:0 -8px 24px #00000040}
+  .sticky.show{transform:translateY(0)}
+  body.has-sticky footer{padding-bottom:88px}
+}`;
 function siteUrl(req) {
   if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, '');
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/\/+$/, '');
@@ -129,56 +237,135 @@ ${index ? `<meta property="og:title" content="${esc(title)}"><meta property="og:
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Anton&family=Montserrat:wght@700;800&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>${body}
 <footer class="small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} Onifade Sulaiman · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://wa.me/${esc(cfg().whatsapp)}">Support</a>${index ? `<a href="/admin" rel="nofollow" aria-label="Admin login" title="Admin" style="display:inline-flex;vertical-align:middle;margin-left:10px;opacity:0.28;color:#fff;transition:opacity .2s" onmouseover="this.style.opacity=0.8" onmouseout="this.style.opacity=0.28" onfocus="this.style.opacity=0.8" onblur="this.style.opacity=0.28"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>` : ''}</footer></body></html>`;
 
-const sec = (h, inner, cls = '') => `<section class="${cls}"><div><h2>${h}</h2>${inner}</div></section>`;
+const sec = (h, inner, cls = '', eyebrow = '', id = '') => `<section${id ? ` id="${id}"` : ''} class="${cls}"><div><div class="sec-head">${eyebrow ? `<span class="eyebrow">${eyebrow}</span>` : ''}<h2>${h}</h2></div>${inner}</div></section>`;
 const cards = (list, cls = '') => `<div class="grid">${list.map(([h, t], i) => `<div class="card ${cls}">${cls === 'pain' ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>` : ''}<h3>${h}</h3><p>${t}</p></div>`).join('')}</div>`;
 const ICONS = ['M12 7v5l3 2M3 12a9 9 0 1018 0 9 9 0 10-18 0','M4 5h16v11H9l-5 4z','M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3v6','M9 18h6M10 21h4M7 10a5 5 0 1110 0c0 3-2 3-2 5H9c0-2-2-2-2-5','M4 10v4l12 5V5zM19 9v6','M3 7l6 6 4-4 8 8M21 11v6h-6'];
-const ul = s => `<ul>${s.split('|').map(x => `<li>${x}</li>`).join('')}</ul>`;
+const ul = (s, cls = 'check-list') => `<ul class="${cls}">${s.split('|').map(x => `<li>${x}</li>`).join('')}</ul>`;
+const OPAY_LOGO = `<span class="opay-brand"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="#1DCF9F" stroke-width="6"/><rect x="2" y="16" width="10" height="8" rx="4" fill="#210F60"/></svg><span class="opay-word">OPay</span></span>`;
+const CHAPTERS = [
+  ['Understanding Money and Daily Income', 'How daily cash flow differs from waiting for monthly payouts, and what makes money move reliably.'],
+  ['Why Most People Struggle to Make Money', 'The common habits and blind spots that keep smart, hardworking people stuck financially.'],
+  ['The Mindset of a Daily Income Earner', 'Practical shifts in thinking, consistency and problem-solving that separate earners from observers.'],
+  ['How to Discover Profitable Opportunities Around You', 'How to spot everyday problems people already spend money to solve right in your environment.'],
+  ['How to Start with Little or No Capital', 'Low-capital starting models and how to pick one that matches your time, skill and resources.'],
+  ['Turning Your Smartphone and Skills into Money', 'Practical ways to package what you know and use your phone as a daily business tool.'],
+  ['How to Find Customers and Make Consistent Sales', 'Simple offers, follow-up habits and trust signals that turn attention into paying buyers.'],
+  ['Building Multiple Streams of Income', 'When and how to add a second income stream without losing focus on the first.'],
+  ['How to Manage the Money You Make', 'Separating revenue, profit and personal spending so your capital keeps growing.'],
+  ['Scams, Financial Traps and Mistakes to Avoid', 'Clear red flags that protect your hard-earned money from fake promises and costly errors.']
+];
 function landing(c, baseUrl = '') {
   const btn = (text, at) => `<p><a class="btn" href="/checkout?cta=${at}">${text}</a></p>`;
   const buy = `GET THE BOOK FOR ${naira(c.price)}`;
   const save = c.regular - c.price;
-  const prices = c.live && save > 0 ? `<p><s>Regular price: ${naira(c.regular)}</s><br><span class="price"><mark>${naira(c.price)}</mark></span><br>You save ${naira(save)} (${Math.round(save / c.regular * 100)}% off)</p>` : `<p class="price">${naira(c.price)}</p>`;
-  const urgency = !c.live ? '' : c.deadline ? `<p><b>Offer ends in <span id="cd" data-end="${esc(c.deadline)}"></span></b></p>` : '<p class="small">Current promotional price. Offer subject to change.</p>';
-  const cover = `<img class="shot" src="/cover.png" alt="Yellow book cover of ${TITLE} by Onifade Sulaiman">`;
-  return page(`${TITLE} | Mr. Clarity`,
-`<header><div><span>Mr. Clarity</span><a class="btn" href="/checkout?cta=hero">Get the book</a></div></header><section class="hero"><div>${cover}<h1>How long will you keep <mark>waiting for money</mark> to enter your account?</h1><h3>Learn how to become a <mark>daily income earner</mark> in 2027.</h3><p>The Practical Guide to Making Money Every Single Day. Learn to spot problems people pay to solve, find customers and keep track of what you earn.</p><div class="buy">${prices}${urgency}${btn(buy, 'hero')}<p class="small">One-time payment. Digital PDF. Delivered after payment verification.</p></div><ul class="ticks"><li>55-page practical ebook</li><li>10 chapters in plain English</li><li>30-day action plan</li><li>Worksheets and money trackers</li></ul><div class="steps">${['Fill your details', 'Pay by bank transfer', 'Send receipt, get your book'].map((t, n) => `<p><b>${n + 1}</b>${t}</p>`).join('')}</div></div></section>` +
-sec('Let us be honest. Being broke is not a comfortable lifestyle.', cards([['Waiting for month end', 'Your balance says the week will be long. Your salary says "not yet".'], ['Asking again', 'Every basic expense means another message to a parent, relative or friend.'], ['Watching others', 'Hours of scrolling other people\'s wins, with nothing earned from your own phone.'], ['Ideas, no direction', 'You have five business ideas and have started none.'], ['Posting, not selling', 'Your WhatsApp status is busy. Your sales are quiet.'], ['Working, not moving', 'You work hard, the money comes, and by next week it has gone.']], 'pain') + '<p>You may not need another motivational speech. You need clarity, practical knowledge, a workable plan and consistent action.</p>', 'alt') +
-sec('What will another 90 days of doing nothing cost you?', cards([['After 30 days', 'Still consuming information without testing one opportunity.'], ['After 90 days', 'Possibly still depending on the same unreliable source of money.'], ['After 365 days', 'Perhaps asking the same money questions, with no practical skill or system built.']]) + '<p>Money pressures are real, and progress depends on your action and circumstances. A book cannot do the work, but it can help you decide what to do next.</p>') +
-sec('The problem is not always that you are lazy.', ul('You watch endless videos and never act.|You jump from idea to idea.|You copy trending businesses without checking demand.|You buy courses and do not practise.|You wait for capital before looking for opportunities.|You post products without knowing what customers need.|You chase many income streams before one is stable.') + '<p>Information you do not apply rarely pays. This book puts these issues in order.</p>', 'alt') +
-sec(`Introducing ${TITLE}`, `<div class="grid">${cover}<div><p>For anyone tired of money confusion. Earning is not only about working harder. It is about solving problems, creating value, building skills, attracting customers, managing money and repeating what works.</p>${ul('Nigerian examples and stories|Plain English|Business opportunities and money calculations|Action steps, worksheets and challenges')}${btn('YES, I WANT THE BOOK', 'intro')}</div></div>`) +
-sec('What you will learn', cards([['You do not know what to sell', 'Find problems people will pay to solve, so you can choose a product or service.'], ['You think you need big capital', 'Explore options needing little or no money, and pick one that fits your resources.'], ['You have skills but no customers', 'Position your skill and shape an offer that helps you find paying customers.'], ['You sell but stay broke', 'Understand revenue, profit, expenses and cash flow, and protect your capital.'], ['Your phone takes your time', 'Turn your smartphone into a working business tool.'], ['You start and stop', 'Build a routine and work through a 30-day action plan.']]), 'alt') +
-sec('What is inside', 'Understanding Money and Daily Income|Why Most People Struggle to Make Money|The Mindset of a Daily Income Earner|How to Discover Profitable Opportunities Around You|How to Start with Little or No Capital|Turning Your Smartphone and Skills into Money|How to Find Customers and Make Consistent Sales|Building Multiple Streams of Income|How to Manage the Money You Make|Scams, Financial Traps and Mistakes to Avoid'.split('|').map((t, i) => `<details><summary>Chapter ${i + 1}: ${t}</summary></details>`).join('') + '<p>Also inside: a 30-day action plan, opportunity worksheets, income and expense trackers, customer exercises, evaluation checklists and Nigerian examples.</p>') +
-sec(`Why it is worth your ${naira(c.price)}`, `<p>Think of an extra data bundle, a round of snacks and drinks, or a night of entertainment. Those finish. This is a resource you can return to while you build. It does not guarantee a financial return.</p>${prices}${btn(`GET MY COPY FOR ${naira(c.price)}`, 'value')}`, 'alt') +
-sec('Is this for you?', cards([['This book is for you if', ul('You want consistent income|You will learn and act|You have little capital|You have a skill and need customers|You want to manage earnings better|You want more financial independence|You will start small and improve')], ['It is not for you if', ul('You expect overnight wealth|You want money without giving value|You want illegal or deceptive methods|You expect the author to do the work|You will not apply what you read')]])) +
-sec('Meet the author: Onifade Sulaiman (Mr. Clarity)', '<div class="grid"><div><img class="shot" src="/author.jpg" alt="Onifade Sulaiman (Mr. Clarity)"></div><div><p>Onifade Sulaiman is a Computer Science student at Olabisi Onabanjo University, a digital entrepreneur, digital marketing strategist, digital skills mentor and founder of Clarity Digital Academy.</p><p>His experience covers branding, digital marketing, social media management, advertising and AI-assisted digital solutions. He cares about helping young people find clarity in academics, careers, enterprise and personal growth.</p><p><b>Still learning. Still building. Still becoming.</b></p></div></div>', 'alt') +
-sec('What you can check before buying', '<p>Ten chapters, a 30-day plan and practical worksheets across 55 pages, as listed above. Reader reviews will appear here only after real customers give them.</p>') +
-`<section><div class="card offer narrow" style="margin:auto"><h2>${TITLE}</h2>${prices}${urgency}${btn(`SECURE MY COPY FOR ${naira(c.price)}`, 'pricing')}<p class="small">One-time payment. No subscription. Digital PDF.</p></div></section>` +
-sec('Questions people ask', [['Can I use it with no money?', 'It covers options needing little or no capital. Some still need time, internet, skills or other resources.'], ['Can I read it on my phone?', 'Yes. Phone, tablet or computer.'], ['Will I make money every day?', 'No guarantee. Results depend on your actions, skills, circumstances and opportunities.'], ['How many pages?', '55.'], ['Is it only for students?', 'No. Graduates, salary earners, freelancers and business owners can use it too.'], ['How do I receive it?', 'Fill the form, pay by transfer and send your receipt on WhatsApp. It is delivered after verification.'], ['Can I print it?', 'Yes, for personal use, unless the seller states otherwise.'], ['Is it a physical book?', 'No. It is a PDF.'], ['Will the price stay the same?', `Today it is ${naira(c.price)}. It may be reviewed or increased.`], ['What if I need help?', 'Use the WhatsApp support link below.'], ['Are refunds available?', 'Please ask the seller about refund eligibility before you buy.']].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(''), 'alt') +
-sec('You can keep waiting for the perfect time, or you can start building today.', `<div class="grid">${cover}<div><p>Buying is only the first step. Applying it is what matters.</p>${prices}${btn(`GET MY COPY FOR ${naira(c.price)}`, 'final')}<p class="small">One-time payment. Digital ebook. Manual payment verification.</p><p>"Start small, but start. Clarity grows when you move." Mr. Clarity</p></div></div>`) +
-`<div class="sticky"><a class="btn" href="/checkout?cta=sticky">${buy}</a></div><script>const e=document.getElementById('cd');if(e)setInterval(()=>{let s=Math.floor((Date.parse(e.dataset.end)-Date.now())/1000);if(s<0)return location.reload();e.textContent=Math.floor(s/3600)+'h '+Math.floor(s/60)%60+'m '+s%60+'s'},1000)</script>`, true, baseUrl);
+  const pctOff = c.regular > 0 ? Math.round(save / c.regular * 100) : 0;
+  const prices = c.live && save > 0
+    ? `<span class="save-badge">Save ${naira(save)} (${pctOff}% OFF)</span><p class="old-price">Regular price: ${naira(c.regular)}</p><p class="price">${naira(c.price)}</p>`
+    : `<p class="price">${naira(c.price)}</p>`;
+  const deadlineAttr = c.live && c.deadline && Date.parse(c.deadline) > Date.now() && (Date.parse(c.deadline) - Date.now()) <= 864e5
+    ? esc(c.deadline) : '';
+  const cover = `<img class="shot" src="/cover.png" alt="Book cover of ${TITLE} by Onifade Sulaiman">`;
+  const topbar = `<div class="topbar" role="region" aria-label="Limited time offer countdown"><div class="topbar-inner"><span class="topbar-label">Limited-Time Offer Ends In</span><span class="cd-boxes" id="top-cd" data-end="${deadlineAttr}"><span class="cd-box" id="cd-h">12h</span><span class="cd-sep">:</span><span class="cd-box" id="cd-m">00m</span><span class="cd-sep">:</span><span class="cd-box" id="cd-s">00s</span></span></div></div>`;
+  const header = `<header><div><a class="brand" href="/">Mr. <span>Clarity</span></a><nav class="nav-links" aria-label="Page sections"><a class="hide-sm" href="#inside">Inside</a><a class="hide-sm" href="#author">Author</a><a class="hide-sm" href="#faq">FAQ</a><a href="#offer" style="color:#ffd600;font-weight:700">Get the Guide</a></nav></div></header>`;
+  const hero = `<section class="hero"><div><span class="hero-kicker">Practical Guide · Digital Ebook</span><h1>How long will you keep <mark>waiting for money</mark> to enter your account?</h1><h3>Learn how to become a <mark>daily income earner</mark> in 2027.</h3><p class="hero-body">The Practical Guide to Making Money Every Single Day. Learn to spot problems people pay to solve, find customers and keep track of what you earn — written in plain English with relatable Nigerian examples.</p><div class="hero-cover-wrap">${cover}</div></div></section>`;
+  const highlights = `<div class="highlights"><div><div><strong>55 Pages</strong><span>Concise, action-first reading</span></div><div><strong>10 Chapters</strong><span>Zero fluff, plain English</span></div><div><strong>30-Day Plan</strong><span>Daily steps you can follow</span></div><div><strong>Trackers Included</strong><span>Worksheets & money sheets</span></div></div></div>`;
+  const steps = sec('How to get your copy in 3 simple steps', `<div class="grid">${[
+    ['1', 'Enter 3 quick details', 'Share your name, email and WhatsApp number — takes less than 20 seconds.'],
+    ['2', 'Pay by OPay transfer', 'Transfer the exact amount to the clearly displayed account details and save your receipt.'],
+    ['3', 'Receive your PDF', 'Tap WhatsApp to send your receipt. Your 55-page ebook is delivered after verification.']
+  ].map(([n, h, t]) => `<div class="step-card"><span class="step-num">${n}</span><h3>${h}</h3><p>${t}</p></div>`).join('')}</div>`, 'alt', 'Simple Delivery', 'how');
+  const pain = sec('Let us be honest. Being broke is not a comfortable lifestyle.', cards([
+    ['Waiting for month end', 'Your balance says the week will be long. Your salary says "not yet".'],
+    ['Asking again', 'Every basic expense means another message to a parent, relative or friend.'],
+    ['Watching others', 'Hours of scrolling other people\'s wins, with nothing earned from your own phone.'],
+    ['Ideas, no direction', 'You have five business ideas and have started none.'],
+    ['Posting, not selling', 'Your WhatsApp status is busy. Your sales are quiet.'],
+    ['Working, not moving', 'You work hard, the money comes, and by next week it has gone.']
+  ], 'pain') + '<p class="lead-copy" style="margin-top:26px">You may not need another motivational speech. You need clarity, practical knowledge, a workable plan and consistent action.</p>', '', 'The Reality');
+  const waiting = sec('What will another 90 days of doing nothing cost you?', `<div class="grid">${[
+    ['After 30 days', 'Still consuming information without testing one practical opportunity.'],
+    ['After 90 days', 'Possibly still depending on the same unreliable source of money.'],
+    ['After 365 days', 'Perhaps asking the same money questions, with no practical skill or system built.']
+  ].map(([l, t]) => `<div class="card time-card"><span class="label">${l}</span><p>${t}</p></div>`).join('')}</div><p class="lead-copy" style="margin-top:24px">Money pressures are real, and progress depends on your action and circumstances. A book cannot do the work, but it can help you decide what to do next.</p>`, 'alt', 'Think Ahead');
+  const stuck = sec('The problem is not always that you are lazy.', `<div class="stuck-grid">${[
+    'You watch endless videos and never act.',
+    'You jump from idea to idea.',
+    'You copy trending businesses without checking demand.',
+    'You buy courses and do not practise.',
+    'You wait for capital before looking for opportunities.',
+    'You post products without knowing what customers need.',
+    'You chase many income streams before one is stable.'
+  ].map((t, i) => `<div class="stuck-item"><b>0${i + 1}</b><span>${t}</span></div>`).join('')}</div><p class="lead-copy">Information you do not apply rarely pays. This book puts these issues in clear order.</p>`, '', 'The Real Bottleneck');
+  const intro = sec(`Introducing ${TITLE}`, `<div class="grid-2"><div>${cover}</div><div><p class="lead-copy">For anyone tired of money confusion. Earning is not only about working harder. It is about solving problems, creating value, building skills, attracting customers, managing money and repeating what works.</p>${ul('Nigerian examples and practical stories|Written in simple, plain English|Real business opportunities and money calculations|Action steps, worksheets and daily challenges')}<div style="margin-top:22px">${btn('YES, I WANT THE BOOK', 'intro')}</div></div></div>`, 'alt', 'The Solution');
+  const learn = sec('What you will learn inside', cards([
+    ['You do not know what to sell', 'Find problems people will pay to solve, so you can choose a product or service.'],
+    ['You think you need big capital', 'Explore options needing little or no money, and pick one that fits your resources.'],
+    ['You have skills but no customers', 'Position your skill and shape an offer that helps you find paying customers.'],
+    ['You sell but stay broke', 'Understand revenue, profit, expenses and cash flow, and protect your capital.'],
+    ['Your phone takes your time', 'Turn your smartphone into a working business tool.'],
+    ['You start and stop', 'Build a routine and work through a 30-day action plan.']
+  ]), '', 'Key Takeaways');
+  const inside = sec('A look inside all 10 chapters', CHAPTERS.map(([t, d], i) => `<details><summary><span><span class="ch-num">Chapter ${i + 1}</span>${t}</span></summary><p>${d}</p></details>`).join(''), 'alt', 'Table of Contents', 'inside');
+  const tools = sec('Practical tools included in the PDF', `<div class="grid">${[
+    ['Action Plan', '30-Day Daily Income Roadmap', 'Structured daily steps that help you move from learning to taking real action.'],
+    ['Worksheets', 'Opportunity Discovery Sheets', 'Evaluate problems, demand and starting costs before spending money on any idea.'],
+    ['Trackers', 'Income & Expense Trackers', 'Simple tables to separate sales, profit, costs and savings clearly.'],
+    ['Exercises', 'Customer & Offer Checklists', 'Practical prompts to refine what you offer and reach paying customers consistently.']
+  ].map(([tag, h, t]) => `<div class="tool-card"><span class="tag">${tag}</span><h3>${h}</h3><p>${t}</p></div>`).join('')}</div><div style="margin-top:28px;text-align:center">${btn('GET THE COMPLETE GUIDE & TOOLS', 'tools')}</div>`, 'dark', 'Bonus Tools');
+  const value = sec(`Why it is worth your ${naira(c.price)}`, `<p class="lead-copy">Think about everyday spending that disappears in hours versus a practical reference you can keep returning to while you build.</p><div class="scroll"><table class="compare"><thead><tr><th>Typical Everyday Spending</th><th class="hl">${TITLE}</th></tr></thead><tbody><tr><td>Extra data bundle, snacks or a night out</td><td><strong>55-page practical PDF you keep for life</strong></td></tr><tr><td>Gone in hours or a single day</td><td>Return to worksheets and checklists anytime</td></tr><tr><td>Does not help you pick what to sell or track cash</td><td>10 structured chapters + 30-day action plan</td></tr><tr><td>Costs about the same or more</td><td><strong>One-time ${naira(c.price)}</strong> (no subscription)</td></tr></tbody></table></div><p class="small" style="margin-top:12px">Note: This ebook is an educational resource and does not guarantee any financial return.</p><div style="margin-top:20px">${btn(`GET MY COPY FOR ${naira(c.price)}`, 'value')}</div>`, '', 'Value Breakdown');
+  const who = sec('Is this book right for you?', `<div class="grid"><div class="card for-card for-yes"><h3>This book is for you if</h3>${ul('You want consistent income|You are willing to learn and act|You have little starting capital|You have a skill and need customers|You want to manage earnings better|You want more financial independence|You are ready to start small and improve')}</div><div class="card for-card for-no"><h3>It is NOT for you if</h3>${ul('You expect overnight wealth|You want money without giving value|You want illegal or deceptive methods|You expect the author to do the work|You will not apply what you read', 'x-list')}</div></div>`, 'alt', 'Right Fit');
+  const author = sec('Meet the author: Onifade Sulaiman (Mr. Clarity)', `<div class="grid-2"><div style="max-width:380px;margin:0 auto;width:100%"><img class="shot" src="/author.jpg" alt="Onifade Sulaiman (Mr. Clarity)"></div><div><p class="lead-copy">Onifade Sulaiman is a Computer Science student at Olabisi Onabanjo University, a digital entrepreneur, digital marketing strategist, digital skills mentor and founder of Clarity Digital Academy.</p><p>His experience covers branding, digital marketing, social media management, advertising and AI-assisted digital solutions. He cares about helping young people find clarity in academics, careers, enterprise and personal growth.</p><p><b>"Still learning. Still building. Still becoming."</b></p><div class="author-tags"><span>Computer Science (OOU)</span><span>Digital Marketing Strategist</span><span>Founder, Clarity Digital Academy</span></div></div></div>`, '', 'About the Author', 'author');
+  const proof = sec('What you can check before buying', `<div class="card" style="max-width:760px"><p style="margin:0">Ten complete chapters, a 30-day action plan, worksheets and trackers across 55 pages — exactly as listed above. <b>No fake screenshots or invented testimonials:</b> reader reviews will appear here only after real customers share them.</p></div>`, 'alt', 'Transparency');
+  const pricing = `<section id="offer"><div class="offer narrow" style="margin:0 auto"><span class="eyebrow">Instant Digital Access</span><h2>${TITLE}</h2>${prices}<div class="offer-timer">Offer ends in <span id="offer-cd">12h 00m 00s</span></div>${ul('55-page practical PDF ebook|10 chapters in plain English|30-day action plan & worksheets|One-time payment — no subscription|Read on phone, tablet or computer')}${btn(`SECURE MY COPY FOR ${naira(c.price)}`, 'pricing')}<p class="small">Manual OPay transfer verification · Delivered after confirmation.</p></div></section>`;
+  const faq = sec('Questions people ask', [
+    ['Can I use it with no money?', 'It covers options needing little or no capital. Some still need time, internet, skills or other resources.'],
+    ['Can I read it on my phone?', 'Yes. Phone, tablet or computer.'],
+    ['Will I make money every day?', 'No guarantee. Results depend on your actions, skills, circumstances and opportunities.'],
+    ['How many pages?', '55.'],
+    ['Is it only for students?', 'No. Graduates, salary earners, freelancers and business owners can use it too.'],
+    ['How do I receive it?', 'Fill the 3 quick fields, transfer via OPay and send your receipt on WhatsApp. It is delivered after verification.'],
+    ['Can I print it?', 'Yes, for personal use, unless the seller states otherwise.'],
+    ['Is it a physical book?', 'No. It is a digital PDF ebook.'],
+    ['Will the price stay the same?', `Today it is ${naira(c.price)}. It may be reviewed or increased.`],
+    ['What if I need help?', 'Use the WhatsApp support link in the footer below.'],
+    ['Are refunds available?', 'Please ask the seller about refund eligibility before you buy.']
+  ].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(''), 'alt', 'FAQ', 'faq');
+  const closing = sec('You can keep waiting for the perfect time, or you can start building today.', `<div class="grid-2"><div style="max-width:340px;margin:0 auto;width:100%">${cover}</div><div><p class="lead-copy">Buying is only the first step. Applying it is what matters.</p>${btn(`GET MY COPY FOR ${naira(c.price)}`, 'final')}<p class="small">One-time payment. Digital ebook. Manual payment verification.</p><p><em>"Start small, but start. Clarity grows when you move."</em> — <b>Mr. Clarity</b></p></div></div>`, 'dark', 'Take Action');
+  const scripts = `<div class="sticky" id="sticky-cta"><a class="btn btn-full" href="/checkout?cta=sticky">${buy}</a></div><script>(function(){var TWELVE=12*3600*1000,top=document.getElementById('top-cd'),h=document.getElementById('cd-h'),m=document.getElementById('cd-m'),s=document.getElementById('cd-s'),o=document.getElementById('offer-cd'),end=0;if(top&&top.dataset.end){var p=Date.parse(top.dataset.end);if(!isNaN(p)&&p>Date.now())end=p}if(!end){try{var saved=Number(localStorage.getItem('di_12h_end'));if(saved>Date.now()&&saved-Date.now()<=TWELVE)end=saved}catch(e){}if(!end){end=Date.now()+TWELVE;try{localStorage.setItem('di_12h_end',String(end))}catch(e){}}}function pad(n){return(n<10?'0':'')+n}function tick(){var left=Math.max(0,Math.floor((end-Date.now())/1000));if(left===0){end=Date.now()+TWELVE;try{localStorage.setItem('di_12h_end',String(end))}catch(e){}left=12*3600}var hh=pad(Math.floor(left/3600)),mm=pad(Math.floor((left%3600)/60)),ss=pad(left%60);if(h)h.textContent=hh+'h';if(m)m.textContent=mm+'m';if(s)s.textContent=ss+'s';if(o)o.textContent=hh+'h '+mm+'m '+ss+'s'}tick();setInterval(tick,1000);var st=document.getElementById('sticky-cta');if(st){document.body.classList.add('has-sticky');window.addEventListener('scroll',function(){st.classList.toggle('show',window.scrollY>520)},{passive:true})}})();</script>`;
+  return page(`${TITLE} | Mr. Clarity`, topbar + header + hero + highlights + steps + pain + waiting + stuck + intro + learn + inside + tools + value + who + author + proof + pricing + faq + closing + scripts, true, baseUrl);
 }
 
 function checkout(c, o = {}, err = '') {
-  return page('Checkout', `<main class="narrow"><h2>Your details</h2><div class="card"><img src="/cover.png" alt="Book cover" width="90"><br><b>${TITLE}</b><br><small>Regular ${naira(c.regular)}</small><br><b>Amount to pay: ${naira(o.price || c.price)}</b></div><p role="alert">${esc(err)}</p>
-<form method="post" action="/checkout" onfocusin="if(!this.s){this.s=1;fetch('/event?n=form_start',{method:'POST'})}">
-<label>Full name<input name="name" required minlength="3" maxlength="80" value="${esc(o.name)}"></label>
-<label>Email address<input type="email" name="email" required maxlength="120" value="${esc(o.email)}"></label>
-<label>Country code<select name="code">${['234 Nigeria', '233 Ghana', '254 Kenya', '27 South Africa', '44 UK', '1 US/Canada'].map(x => { const v = x.split(' ')[0]; return `<option value="${v}">+${x}</option>`; }).join('')}</select></label>
-<label>WhatsApp number<input type="tel" name="phone" required value="${o.phone ? '+' + esc(o.phone) : ''}"></label>
-<p class="small">Your information will only be used to process your order, deliver your ebook and provide purchase support.</p>
-<label><input type="checkbox" required name="consent"> I agree to the <a href="/privacy">privacy policy</a> and <a href="/terms">terms</a>.</label><p><button class="btn">CONTINUE TO PAYMENT</button></p></form></main>`);
+  const localPhone = o.phone ? (String(o.phone).startsWith('234') && String(o.phone).length === 13 ? '0' + String(o.phone).slice(3) : '+' + String(o.phone)) : '';
+  return page('Checkout', `<header><div><a class="brand" href="/">Mr. <span>Clarity</span></a><span style="font:600 13px Inter,sans-serif;color:#cfcfcf">Fast Checkout</span></div></header><main class="narrow"><h2 style="margin-bottom:8px">Almost there — enter 3 quick details</h2><p class="small">Takes under 20 seconds to unlock your payment details.</p><div class="checkout-card"><img src="/cover.png" alt="Book cover"><div><b>${TITLE}</b><br><span class="small" style="text-decoration:line-through">Regular ${naira(c.regular)}</span><br><b style="font-size:20px;color:#101010">${naira(o.price || c.price)}</b> <span class="small">· One-time PDF</span></div></div><div class="auto-note">✓ Autofill ready — your country code & order info are detected automatically.</div>${err ? `<p role="alert" style="color:#b91c1c;font-weight:600;background:#fef2f2;border:1px solid #fecaca;padding:10px 14px;border-radius:8px">${esc(err)}</p>` : ''}
+<form method="post" action="/checkout" class="form-card" id="co-form" onfocusin="if(!this.s){this.s=1;fetch('/event?n=form_start',{method:'POST'})}">
+<input type="hidden" name="tz_code" id="tz_code" value="234">
+<label for="f-name">Full name<input id="f-name" name="name" autocomplete="name" placeholder="e.g. Chinedu Okafor" required minlength="3" maxlength="80" value="${esc(o.name)}"></label>
+<label for="f-email">Email address<input id="f-email" type="email" name="email" autocomplete="email" inputmode="email" placeholder="e.g. you@gmail.com" required maxlength="120" value="${esc(o.email)}"></label>
+<label for="f-phone">WhatsApp number<input id="f-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="e.g. 0803 123 4567" required value="${esc(localPhone)}"></label>
+<button class="btn btn-full" type="submit">CONTINUE TO PAYMENT →</button>
+<p class="small" style="text-align:center;margin:14px 0 0">By continuing, you agree to our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>. Your details are used only to deliver your ebook.</p>
+</form></main>
+<script>(function(){var map={'Africa/Lagos':'234','Africa/Accra':'233','Africa/Nairobi':'254','Africa/Johannesburg':'27','Europe/London':'44','America/New_York':'1','America/Chicago':'1','America/Denver':'1','America/Los_Angeles':'1','America/Toronto':'1'};try{var tz=Intl.DateTimeFormat().resolvedOptions().timeZone;var el=document.getElementById('tz_code');if(el&&tz&&map[tz])el.value=map[tz]}catch(e){}['name','email','phone'].forEach(function(k){var inp=document.getElementById('f-'+k);if(!inp)return;try{if(!inp.value){var v=localStorage.getItem('di_co_'+k);if(v)inp.value=v}}catch(e){}inp.addEventListener('input',function(){try{localStorage.setItem('di_co_'+k,inp.value)}catch(e){}})})})();</script>`);
 }
 function payment(c, o, fireLead = false) {
   const msg = `Hello Mr. Clarity,\n\nI just made a payment for your ebook, ${TITLE.toUpperCase()}.\n\nOrder ID: ${o.ref}\nFull Name: ${o.name}\nEmail Address: ${o.email}\nAmount Paid: ${naira(o.price)}\n\nI have attached my payment receipt for verification.\nPlease confirm my payment and send me my ebook.\n\nThank you.`;
   const leadScript = fireLead && PIXEL_ID
     ? `<script>if(typeof oaiq==="function"){oaiq("measure","lead_created",{type:"customer_action"},{event_id:${JSON.stringify('lead_' + o.ref).replace(/</g, '\\u003c')}});}</script>`
     : '';
-  return page('Complete your payment', `<main class="narrow"><h2>Complete your payment</h2><p>Thank you for taking the first step, ${esc(o.name)}.</p><p><b>${TITLE}</b><br>Order ID: ${o.ref}<br>Amount: <b>${naira(o.price)}</b></p>
-<div class="card offer"><p>${esc(c.bank)}</p><p class="price">${esc(c.account)}</p><p>${esc(c.holder)}</p><button class="btn" id="copy">Copy account number</button><p id="ok" role="status"></p></div>
-<ol><li>Copy the account number.</li><li>Open your banking app.</li><li>Transfer exactly ${naira(o.price)}.</li><li>Save your receipt.</li><li>Tap the WhatsApp button.</li><li>Attach your receipt yourself and send. The website cannot attach it for you.</li></ol><p><b>Your ebook will be delivered after your payment has been confirmed.</b></p>
-<p><a class="btn" id="wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.whatsapp)}?text=${encodeURIComponent(msg)}">SEND PAYMENT RECEIPT ON WHATSAPP</a></p>
-<form method="post" action="/reported/${o.token}"><button class="btn">I HAVE SENT MY RECEIPT</button></form></main>
-${leadScript}<script>const log=n=>fetch('/event?n='+n+'&t='+${JSON.stringify(o.token).replace(/</g, '\\u003c')},{method:'POST',keepalive:true});copy.onclick=async()=>{try{await navigator.clipboard.writeText(${JSON.stringify(c.account).replace(/</g, '\\u003c')});ok.textContent='Account number copied';log('copy')}catch{ok.textContent='Press and hold the number to copy it'}};wa.onclick=()=>log('whatsapp')</script>`);
+  const isOpay = String(c.bank || '').trim().toLowerCase() === 'opay';
+  const bankDisplay = isOpay ? OPAY_LOGO : `<strong style="font:800 26px Montserrat,sans-serif;color:#101010">${esc(c.bank)}</strong>`;
+  return page('Complete your payment', `<header><div><a class="brand" href="/">Mr. <span>Clarity</span></a><span style="font:600 13px Inter,sans-serif;color:#ffd600">Secure Transfer</span></div></header><main class="narrow"><h2>Complete your payment</h2><p>Thank you for taking the first step, <b>${esc(o.name)}</b>. Transfer the exact amount below to receive your copy of <b>${TITLE}</b>.</p>
+<div class="order-meta"><div><span>Order ID</span><strong>${esc(o.ref)}</strong></div><div><span>Amount to Pay</span><strong>${naira(o.price)}</strong></div></div>
+<div class="pay-card">
+  <div class="pay-row"><div class="pay-label">Bank Name</div>${bankDisplay}</div>
+  <div class="pay-row"><div class="pay-label">Account Number</div><p class="acct-num">${esc(c.account)}</p><button class="btn btn-copy" id="copy" type="button">Copy account number</button><p id="ok" role="status" style="margin:8px 0 0;font-weight:600;color:#15803d;font-size:14px"></p></div>
+  <div class="pay-row"><div class="pay-label">Account Name</div><p class="acct-name">${esc(c.holder)}</p></div>
+</div>
+<ol class="pay-steps"><li>Copy the account number above.</li><li>Open your banking app and select <b>${esc(c.bank)}</b>.</li><li>Transfer exactly <b>${naira(o.price)}</b> to <b>${esc(c.holder)}</b>.</li><li>Save your payment receipt or screenshot.</li><li>Tap the WhatsApp button below, attach your receipt and send.</li></ol>
+<p style="text-align:center;font-weight:600;margin-bottom:18px">Your ebook will be delivered after your payment has been confirmed.</p>
+<p><a class="btn btn-wa btn-full" id="wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.whatsapp)}?text=${encodeURIComponent(msg)}">SEND PAYMENT RECEIPT ON WHATSAPP</a></p></main>
+${leadScript}<script>const log=n=>fetch('/event?n='+n+'&t='+${JSON.stringify(o.token).replace(/</g, '\\u003c')},{method:'POST',keepalive:true});copy.onclick=async()=>{try{await navigator.clipboard.writeText(${JSON.stringify(c.account).replace(/</g, '\\u003c')});ok.textContent='✓ Account number copied';log('copy')}catch{ok.textContent='Press and hold the number to copy it'}};wa.onclick=()=>log('whatsapp')</script>`);
 }
 function status(c, o) {
   const step = o.delivered_at ? 3 : o.paid_at ? 2 : 1;
@@ -263,11 +450,12 @@ async function handler(req, res) {
     if (p === '/event' && post) { const n = url.searchParams.get('n'), o = find(url.searchParams.get('t')); if (['form_start', 'copy', 'whatsapp'].includes(n) && !limited('e' + ip, 100)) { log(n, o?.token); if (o && n === 'whatsapp') move(o, 'whatsapp_clicked', ['new', 'payment_viewed']); } return send('', 204); }
     if (p === '/checkout') {
       let o = find(jar.order); if (o && (o.paid_at || !['new', 'payment_viewed'].includes(o.status))) o = undefined;
-      if (!post) { const cta = url.searchParams.get('cta'); if (['hero', 'intro', 'value', 'pricing', 'final', 'sticky'].includes(cta)) log('cta', cta); log('checkout_view'); return send(checkout(c, o)); }
+      if (!post) { const cta = url.searchParams.get('cta'); if (['hero', 'intro', 'tools', 'value', 'pricing', 'final', 'sticky'].includes(cta)) log('cta', cta); log('checkout_view'); return send(checkout(c, o)); }
       if (limited('c' + ip, 20)) return send('Too many attempts. Try again later.', 429);
-      const f = await body(req), name = (f.get('name') || '').trim(), email = (f.get('email') || '').trim().toLowerCase(), raw = (f.get('phone') || '').replace(/[\s()-]/g, ''), code = (f.get('code') || '').replace(/\D/g, '');
-      const phone = raw.startsWith('+') ? raw.slice(1) : code + raw.replace(/^0/, '');
-      if (name.length < 3 || name.length > 80 || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8,15}$/.test(phone) || (phone.startsWith('234') && phone.length !== 13) || !f.get('consent')) return send(checkout(c, { name, email }, 'Check your name, email, WhatsApp number and consent box.'), 400);
+      const f = await body(req), name = (f.get('name') || '').trim(), email = (f.get('email') || '').trim().toLowerCase(), raw = (f.get('phone') || '').replace(/[\s()-]/g, '');
+      const code = (f.get('code') || f.get('tz_code') || '234').replace(/\D/g, '') || '234';
+      const phone = raw.startsWith('+') ? raw.slice(1).replace(/\D/g, '') : raw.startsWith('00') ? raw.slice(2).replace(/\D/g, '') : (raw.length === 13 && raw.startsWith('234')) ? raw : code + raw.replace(/^0/, '').replace(/\D/g, '');
+      if (name.length < 3 || name.length > 80 || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8,15}$/.test(phone) || (phone.startsWith('234') && phone.length !== 13)) return send(checkout(c, { name, email, phone: '' }, 'Please check your full name, email address, and WhatsApp number.'), 400);
       let token = o?.token;
       if (o) run('UPDATE orders SET name=?,email=?,phone=?,updated=? WHERE token=?', name, email, phone, now(), token);
       else {
