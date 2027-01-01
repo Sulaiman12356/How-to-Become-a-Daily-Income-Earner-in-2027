@@ -150,15 +150,15 @@ header>div{max-width:1060px;margin:0 auto;display:flex;justify-content:space-bet
 .brand span{color:#ffd600}
 .nav-links{display:flex;gap:18px;align-items:center;font:600 14px Inter,sans-serif;color:#d6d6d6}
 .nav-links a{text-decoration:none}.nav-links a:hover{color:#ffd600}
-.hero{background:radial-gradient(ellipse at 50% 65%,#ffd60024 0%,#101010 58%);background-color:#101010;color:#fff;text-align:center;padding:64px 20px 72px;border-bottom:1px solid #242424}
-.hero>div{max-width:820px;margin:0 auto}
+.hero{background:radial-gradient(ellipse at 50% 65%,#ffd6002e 0%,#101010 62%);background-color:#101010;color:#fff;text-align:center;padding:56px 16px 64px;border-bottom:1px solid #242424}
+.hero>div{max-width:1120px;margin:0 auto}
 .hero-kicker{display:inline-block;border:1px solid #ffd60070;color:#ffd600;font:700 12px/1 Montserrat,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:7px 14px;border-radius:999px;margin-bottom:22px}
-.hero h1{font:400 clamp(32px,5.8vw,58px)/1.28 Anton,Impact,sans-serif;letter-spacing:.015em;text-transform:uppercase;color:#fff;margin:0 0 18px}
+.hero h1{font:400 clamp(32px,5.8vw,58px)/1.28 Anton,Impact,sans-serif;letter-spacing:.015em;text-transform:uppercase;color:#fff;max-width:860px;margin:0 auto 18px}
 .hero h1 mark,.hero h3 mark{background:#ffd600;color:#101010;text-decoration:none;padding:2px 10px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.hero h3{font:700 clamp(20px,3vw,26px)/1.38 Montserrat,sans-serif;color:#f5f5f5;margin:0 0 16px}
-.hero-body{font-size:clamp(17px,2.2vw,19px);color:#d4d4d4;max-width:650px;margin:0 auto 38px;line-height:1.68}
-.hero-cover-wrap{display:inline-block;position:relative;margin-top:4px}
-.hero .shot{max-width:min(400px,86vw);border:5px solid #ffd600;border-radius:14px;box-shadow:0 28px 64px #00000099,0 0 0 1px #ffffff14}
+.hero h3{font:700 clamp(20px,3vw,26px)/1.38 Montserrat,sans-serif;color:#f5f5f5;max-width:780px;margin:0 auto 16px}
+.hero-body{font-size:clamp(17px,2.2vw,19px);color:#d4d4d4;max-width:680px;margin:0 auto 32px;line-height:1.68}
+.hero-cover-wrap{display:flex;justify-content:center;position:relative;width:100%;max-width:1060px;margin:0 auto}
+.hero .shot{width:100%;max-width:min(100%,88vh);height:auto;border:6px solid #ffd600;border-radius:16px;box-shadow:0 32px 84px #000000cc,0 0 64px #ffd60033}
 .highlights{background:#191919;color:#fff;padding:22px 20px;border-bottom:3px solid #ffd600}
 .highlights>div{max-width:1060px;margin:0 auto;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));text-align:center}
 .highlights strong{display:block;font:800 18px Montserrat,sans-serif;color:#ffd600}
@@ -214,7 +214,7 @@ footer a:hover{text-decoration:underline}
 .sticky{display:none}
 @media(max-width:720px){
   section{padding:52px 18px}
-  .hero{padding:44px 18px 54px}
+  .hero{padding:40px 10px 44px}
   .btn{width:100%}
   .nav-links .hide-sm{display:none}
   .offer{padding:26px 20px}
@@ -243,16 +243,16 @@ const ICONS = ['M12 7v5l3 2M3 12a9 9 0 1018 0 9 9 0 10-18 0','M4 5h16v11H9l-5 4z
 const ul = (s, cls = 'check-list') => `<ul class="${cls}">${s.split('|').map(x => `<li>${x}</li>`).join('')}</ul>`;
 const OPAY_LOGO = `<span class="opay-brand"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="#1DCF9F" stroke-width="6"/><rect x="2" y="16" width="10" height="8" rx="4" fill="#210F60"/></svg><span class="opay-word">OPay</span></span>`;
 const CHAPTERS = [
-  ['Understanding Money and Daily Income', 'How daily cash flow differs from waiting for monthly payouts, and what makes money move reliably.'],
-  ['Why Most People Struggle to Make Money', 'The common habits and blind spots that keep smart, hardworking people stuck financially.'],
-  ['The Mindset of a Daily Income Earner', 'Practical shifts in thinking, consistency and problem-solving that separate earners from observers.'],
-  ['How to Discover Profitable Opportunities Around You', 'How to spot everyday problems people already spend money to solve right in your environment.'],
-  ['How to Start with Little or No Capital', 'Low-capital starting models and how to pick one that matches your time, skill and resources.'],
-  ['Turning Your Smartphone and Skills into Money', 'Practical ways to package what you know and use your phone as a daily business tool.'],
-  ['How to Find Customers and Make Consistent Sales', 'Simple offers, follow-up habits and trust signals that turn attention into paying buyers.'],
-  ['Building Multiple Streams of Income', 'When and how to add a second income stream without losing focus on the first.'],
-  ['How to Manage the Money You Make', 'Separating revenue, profit and personal spending so your capital keeps growing.'],
-  ['Scams, Financial Traps and Mistakes to Avoid', 'Clear red flags that protect your hard-earned money from fake promises and costly errors.']
+  ['Understanding Money and Daily Income', 'The difference between waiting for month end and earning regularly, and what actually makes money move.'],
+  ['Why Most People Struggle to Make Money', 'The everyday habits and blind spots that keep smart, hardworking people broke.'],
+  ['The Mindset of a Daily Income Earner', 'Simple shifts in how you think, show up and solve problems so you stop sitting on the fence.'],
+  ['How to Discover Profitable Opportunities Around You', 'How to look around you and spot problems people already pay to fix.'],
+  ['How to Start with Little or No Capital', 'Low-cost ways to start and how to pick one that fits your time, skills and pocket right now.'],
+  ['Turning Your Smartphone and Skills into Money', 'How to package what you already know and stop letting your phone only drain data.'],
+  ['How to Find Customers and Make Consistent Sales', 'Straightforward offers, follow-ups and trust habits that turn viewers into paying buyers.'],
+  ['Building Multiple Streams of Income', 'When and how to add a second stream without killing the first one.'],
+  ['How to Manage the Money You Make', 'How to separate sales, profit and personal spending so your capital stays alive.'],
+  ['Scams, Financial Traps and Mistakes to Avoid', 'Clear warning signs that save you from quick-money traps and expensive mistakes.']
 ];
 function landing(c, baseUrl = '') {
   const btn = (text, at) => `<p><a class="btn" href="/checkout?cta=${at}">${text}</a></p>`;
@@ -265,14 +265,14 @@ function landing(c, baseUrl = '') {
   const deadlineAttr = c.live && c.deadline && Date.parse(c.deadline) > Date.now() && (Date.parse(c.deadline) - Date.now()) <= 864e5
     ? esc(c.deadline) : '';
   const cover = `<img class="shot" src="/cover.png" alt="Book cover of ${TITLE} by Onifade Sulaiman">`;
-  const topbar = `<div class="topbar" role="region" aria-label="Limited time offer countdown"><div class="topbar-inner"><span class="topbar-label">Limited-Time Offer Ends In</span><span class="cd-boxes" id="top-cd" data-end="${deadlineAttr}"><span class="cd-box" id="cd-h">12h</span><span class="cd-sep">:</span><span class="cd-box" id="cd-m">00m</span><span class="cd-sep">:</span><span class="cd-box" id="cd-s">00s</span></span></div></div>`;
+  const topbar = `<div class="topbar" role="region" aria-label="Happy New Discount Bonus countdown"><div class="topbar-inner"><span class="topbar-label">HAPPY NEW DISCOUNT BONUS: Ends In</span><span class="cd-boxes" id="top-cd" data-end="${deadlineAttr}"><span class="cd-box" id="cd-h">12h</span><span class="cd-sep">:</span><span class="cd-box" id="cd-m">00m</span><span class="cd-sep">:</span><span class="cd-box" id="cd-s">00s</span></span></div></div>`;
   const header = `<header><div><a class="brand" href="/">Mr. <span>Clarity</span></a><nav class="nav-links" aria-label="Page sections"><a class="hide-sm" href="#inside">Inside</a><a class="hide-sm" href="#author">Author</a><a class="hide-sm" href="#faq">FAQ</a><a href="#offer" style="color:#ffd600;font-weight:700">Get the Guide</a></nav></div></header>`;
-  const hero = `<section class="hero"><div><span class="hero-kicker">Practical Guide · Digital Ebook</span><h1>How long will you keep <mark>waiting for money</mark> to enter your account?</h1><h3>Learn how to become a <mark>daily income earner</mark> in 2027.</h3><p class="hero-body">The Practical Guide to Making Money Every Single Day. Learn to spot problems people pay to solve, find customers and keep track of what you earn — written in plain English with relatable Nigerian examples.</p><div class="hero-cover-wrap">${cover}</div></div></section>`;
-  const highlights = `<div class="highlights"><div><div><strong>55 Pages</strong><span>Concise, action-first reading</span></div><div><strong>10 Chapters</strong><span>Zero fluff, plain English</span></div><div><strong>30-Day Plan</strong><span>Daily steps you can follow</span></div><div><strong>Trackers Included</strong><span>Worksheets & money sheets</span></div></div></div>`;
+  const hero = `<section class="hero"><div><span class="hero-kicker">Practical Guide · Digital Ebook</span><h1>How long will you keep <mark>waiting for money</mark> to enter your account?</h1><h3>Learn how to become a <mark>daily income earner</mark> in 2027.</h3><p class="hero-body">The practical guide to earning every single day. Learn to spot problems people pay to solve, bring in real customers, and keep track of your money. Written in plain English with everyday Nigerian examples.</p><div class="hero-cover-wrap">${cover}</div></div></section>`;
+  const highlights = `<div class="highlights"><div><div><strong>55 Pages</strong><span>Short, practical, straight to the point</span></div><div><strong>10 Chapters</strong><span>Plain English, no big grammar</span></div><div><strong>30-Day Plan</strong><span>Clear daily steps to follow</span></div><div><strong>Trackers Included</strong><span>Worksheets & money sheets</span></div></div></div>`;
   const steps = sec('How to get your copy in 3 simple steps', `<div class="grid">${[
-    ['1', 'Enter 3 quick details', 'Share your name, email and WhatsApp number — takes less than 20 seconds.'],
-    ['2', 'Pay by OPay transfer', 'Transfer the exact amount to the clearly displayed account details and save your receipt.'],
-    ['3', 'Receive your PDF', 'Tap WhatsApp to send your receipt. Your 55-page ebook is delivered after verification.']
+    ['1', 'Fill 3 quick fields', 'Just your name, email and WhatsApp number. Takes less than 20 seconds.'],
+    ['2', 'Pay by OPay transfer', 'Transfer the exact amount to the account details shown on screen and save your receipt.'],
+    ['3', 'Receive your PDF', 'Tap WhatsApp to send your receipt. Your 55-page ebook comes to you after confirmation.']
   ].map(([n, h, t]) => `<div class="step-card"><span class="step-num">${n}</span><h3>${h}</h3><p>${t}</p></div>`).join('')}</div>`, 'alt', 'Simple Delivery', 'how');
   const pain = sec('Let us be honest. Being broke is not a comfortable lifestyle.', cards([
     ['Waiting for month end', 'Your balance says the week will be long. Your salary says "not yet".'],
@@ -315,8 +315,8 @@ function landing(c, baseUrl = '') {
   const value = sec(`Why it is worth your ${naira(c.price)}`, `<p class="lead-copy">Think about everyday spending that disappears in hours versus a practical reference you can keep returning to while you build.</p><div class="scroll"><table class="compare"><thead><tr><th>Typical Everyday Spending</th><th class="hl">${TITLE}</th></tr></thead><tbody><tr><td>Extra data bundle, snacks or a night out</td><td><strong>55-page practical PDF you keep for life</strong></td></tr><tr><td>Gone in hours or a single day</td><td>Return to worksheets and checklists anytime</td></tr><tr><td>Does not help you pick what to sell or track cash</td><td>10 structured chapters + 30-day action plan</td></tr><tr><td>Costs about the same or more</td><td><strong>One-time ${naira(c.price)}</strong> (no subscription)</td></tr></tbody></table></div><p class="small" style="margin-top:12px">Note: This ebook is an educational resource and does not guarantee any financial return.</p><div style="margin-top:20px">${btn(`GET MY COPY FOR ${naira(c.price)}`, 'value')}</div>`, '', 'Value Breakdown');
   const who = sec('Is this book right for you?', `<div class="grid"><div class="card for-card for-yes"><h3>This book is for you if</h3>${ul('You want consistent income|You are willing to learn and act|You have little starting capital|You have a skill and need customers|You want to manage earnings better|You want more financial independence|You are ready to start small and improve')}</div><div class="card for-card for-no"><h3>It is NOT for you if</h3>${ul('You expect overnight wealth|You want money without giving value|You want illegal or deceptive methods|You expect the author to do the work|You will not apply what you read', 'x-list')}</div></div>`, 'alt', 'Right Fit');
   const author = sec('Meet the author: Onifade Sulaiman (Mr. Clarity)', `<div class="grid-2"><div style="max-width:380px;margin:0 auto;width:100%"><img class="shot" src="/author.jpg" alt="Onifade Sulaiman (Mr. Clarity)"></div><div><p class="lead-copy">Onifade Sulaiman is a Computer Science student at Olabisi Onabanjo University, a digital entrepreneur, digital marketing strategist, digital skills mentor and founder of Clarity Digital Academy.</p><p>His experience covers branding, digital marketing, social media management, advertising and AI-assisted digital solutions. He cares about helping young people find clarity in academics, careers, enterprise and personal growth.</p><p><b>"Still learning. Still building. Still becoming."</b></p><div class="author-tags"><span>Computer Science (OOU)</span><span>Digital Marketing Strategist</span><span>Founder, Clarity Digital Academy</span></div></div></div>`, '', 'About the Author', 'author');
-  const proof = sec('What you can check before buying', `<div class="card" style="max-width:760px"><p style="margin:0">Ten complete chapters, a 30-day action plan, worksheets and trackers across 55 pages — exactly as listed above. <b>No fake screenshots or invented testimonials:</b> reader reviews will appear here only after real customers share them.</p></div>`, 'alt', 'Transparency');
-  const pricing = `<section id="offer"><div class="offer narrow" style="margin:0 auto"><span class="eyebrow">Instant Digital Access</span><h2>${TITLE}</h2>${prices}<div class="offer-timer">Offer ends in <span id="offer-cd">12h 00m 00s</span></div>${ul('55-page practical PDF ebook|10 chapters in plain English|30-day action plan & worksheets|One-time payment — no subscription|Read on phone, tablet or computer')}${btn(`SECURE MY COPY FOR ${naira(c.price)}`, 'pricing')}<p class="small">Manual OPay transfer verification · Delivered after confirmation.</p></div></section>`;
+  const proof = sec('What you can check before buying', `<div class="card" style="max-width:760px"><p style="margin:0">You get ten complete chapters, a 30-day action plan, worksheets and trackers across 55 pages, exactly as listed above. <b>No fake screenshots or made-up reviews.</b> Reader feedback will only go up here after real buyers send theirs.</p></div>`, 'alt', 'Honesty First');
+  const pricing = `<section id="offer"><div class="offer narrow" style="margin:0 auto"><span class="eyebrow">Instant Digital Access</span><h2>${TITLE}</h2>${prices}<div class="offer-timer">Offer ends in <span id="offer-cd">12h 00m 00s</span></div>${ul('55-page practical PDF ebook|10 chapters in plain English|30-day action plan & worksheets|Pay once, no monthly subscription|Read on phone, tablet or computer')}${btn(`SECURE MY COPY FOR ${naira(c.price)}`, 'pricing')}<p class="small">Manual OPay transfer verification. Delivered after confirmation.</p></div></section>`;
   const faq = sec('Questions people ask', [
     ['Can I use it with no money?', 'It covers options needing little or no capital. Some still need time, internet, skills or other resources.'],
     ['Can I read it on my phone?', 'Yes. Phone, tablet or computer.'],
@@ -330,14 +330,14 @@ function landing(c, baseUrl = '') {
     ['What if I need help?', 'Use the WhatsApp support link in the footer below.'],
     ['Are refunds available?', 'Please ask the seller about refund eligibility before you buy.']
   ].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(''), 'alt', 'FAQ', 'faq');
-  const closing = sec('You can keep waiting for the perfect time, or you can start building today.', `<div class="grid-2"><div style="max-width:340px;margin:0 auto;width:100%">${cover}</div><div><p class="lead-copy">Buying is only the first step. Applying it is what matters.</p>${btn(`GET MY COPY FOR ${naira(c.price)}`, 'final')}<p class="small">One-time payment. Digital ebook. Manual payment verification.</p><p><em>"Start small, but start. Clarity grows when you move."</em> — <b>Mr. Clarity</b></p></div></div>`, 'dark', 'Take Action');
+  const closing = sec('You can keep waiting for the perfect time, or you can start building today.', `<div class="grid-2"><div style="max-width:340px;margin:0 auto;width:100%">${cover}</div><div><p class="lead-copy">Buying is only the first step. Putting it to work is what counts.</p>${btn(`GET MY COPY FOR ${naira(c.price)}`, 'final')}<p class="small">One-time payment. Digital ebook. Manual payment verification.</p><p><em>"Start small, but start. Clarity grows when you move."</em> <b>Mr. Clarity</b></p></div></div>`, 'dark', 'Take Action');
   const scripts = `<div class="sticky" id="sticky-cta"><a class="btn btn-full" href="/checkout?cta=sticky">${buy}</a></div><script>(function(){var TWELVE=12*3600*1000,top=document.getElementById('top-cd'),h=document.getElementById('cd-h'),m=document.getElementById('cd-m'),s=document.getElementById('cd-s'),o=document.getElementById('offer-cd'),end=0;if(top&&top.dataset.end){var p=Date.parse(top.dataset.end);if(!isNaN(p)&&p>Date.now())end=p}if(!end){try{var saved=Number(localStorage.getItem('di_12h_end'));if(saved>Date.now()&&saved-Date.now()<=TWELVE)end=saved}catch(e){}if(!end){end=Date.now()+TWELVE;try{localStorage.setItem('di_12h_end',String(end))}catch(e){}}}function pad(n){return(n<10?'0':'')+n}function tick(){var left=Math.max(0,Math.floor((end-Date.now())/1000));if(left===0){end=Date.now()+TWELVE;try{localStorage.setItem('di_12h_end',String(end))}catch(e){}left=12*3600}var hh=pad(Math.floor(left/3600)),mm=pad(Math.floor((left%3600)/60)),ss=pad(left%60);if(h)h.textContent=hh+'h';if(m)m.textContent=mm+'m';if(s)s.textContent=ss+'s';if(o)o.textContent=hh+'h '+mm+'m '+ss+'s'}tick();setInterval(tick,1000);var st=document.getElementById('sticky-cta');if(st){document.body.classList.add('has-sticky');window.addEventListener('scroll',function(){st.classList.toggle('show',window.scrollY>520)},{passive:true})}})();</script>`;
   return page(`${TITLE} | Mr. Clarity`, topbar + header + hero + highlights + steps + pain + waiting + stuck + intro + learn + inside + tools + value + who + author + proof + pricing + faq + closing + scripts, true, baseUrl);
 }
 
 function checkout(c, o = {}, err = '') {
   const localPhone = o.phone ? (String(o.phone).startsWith('234') && String(o.phone).length === 13 ? '0' + String(o.phone).slice(3) : '+' + String(o.phone)) : '';
-  return page('Checkout', `<header><div><a class="brand" href="/">Mr. <span>Clarity</span></a><span style="font:600 13px Inter,sans-serif;color:#cfcfcf">Fast Checkout</span></div></header><main class="narrow"><h2 style="margin-bottom:8px">Almost there — enter 3 quick details</h2><p class="small">Takes under 20 seconds to unlock your payment details.</p><div class="checkout-card"><img src="/cover.png" alt="Book cover"><div><b>${TITLE}</b><br><span class="small" style="text-decoration:line-through">Regular ${naira(c.regular)}</span><br><b style="font-size:20px;color:#101010">${naira(o.price || c.price)}</b> <span class="small">· One-time PDF</span></div></div><div class="auto-note">✓ Autofill ready — your country code & order info are detected automatically.</div>${err ? `<p role="alert" style="color:#b91c1c;font-weight:600;background:#fef2f2;border:1px solid #fecaca;padding:10px 14px;border-radius:8px">${esc(err)}</p>` : ''}
+  return page('Checkout', `<header><div><a class="brand" href="/">Mr. <span>Clarity</span></a><span style="font:600 13px Inter,sans-serif;color:#cfcfcf">Fast Checkout</span></div></header><main class="narrow"><h2 style="margin-bottom:8px">Almost there. Just 3 quick details.</h2><p class="small">Takes under 20 seconds to see your payment details.</p><div class="checkout-card"><img src="/cover.png" alt="Book cover"><div><b>${TITLE}</b><br><span class="small" style="text-decoration:line-through">Regular ${naira(c.regular)}</span><br><b style="font-size:20px;color:#101010">${naira(o.price || c.price)}</b> <span class="small">· One-time PDF</span></div></div><div class="auto-note">✓ Autofill ready. Your country code and order details are picked up automatically.</div>${err ? `<p role="alert" style="color:#b91c1c;font-weight:600;background:#fef2f2;border:1px solid #fecaca;padding:10px 14px;border-radius:8px">${esc(err)}</p>` : ''}
 <form method="post" action="/checkout" class="form-card" id="co-form" onfocusin="if(!this.s){this.s=1;fetch('/event?n=form_start',{method:'POST'})}">
 <input type="hidden" name="tz_code" id="tz_code" value="234">
 <label for="f-name">Full name<input id="f-name" name="name" autocomplete="name" placeholder="e.g. Chinedu Okafor" required minlength="3" maxlength="80" value="${esc(o.name)}"></label>
