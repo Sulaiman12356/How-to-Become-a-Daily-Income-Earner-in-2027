@@ -16,15 +16,68 @@ for (const [k, v] of Object.entries(defaults)) db.prepare('INSERT OR IGNORE INTO
 const run = (q, ...a) => db.prepare(q).run(...a), one = (q, ...a) => db.prepare(q).get(...a), all = (q, ...a) => db.prepare(q).all(...a);
 const scrypt = (p, s) => crypto.scryptSync(p, s, 64).toString('hex'), rand = n => crypto.randomBytes(n).toString('hex');
 const { ADMIN_EMAIL: envAdminEmail, ADMIN_PASSWORD: envAdminPassword } = process.env;
-if (envAdminEmail && envAdminPassword && envAdminPassword.length >= 10) {
-  const emailLower = envAdminEmail.trim().toLowerCase();
-  const existing = one('SELECT email, salt, hash FROM admins WHERE email=?', emailLower);
+const normalizedEnvEmail = (envAdminEmail || '').trim().toLowerCase();
+const hasEnvAdmin = Boolean(normalizedEnvEmail && envAdminPassword && envAdminPassword.length >= 10);
+if (hasEnvAdmin) {
+  const existing = one('SELECT email, salt, hash FROM admins WHERE email=?', normalizedEnvEmail);
   if (!existing) {
     const s = rand(16);
-    run('INSERT INTO admins VALUES(?,?,?)', emailLower, s, scrypt(envAdminPassword, s));
+    run('INSERT INTO admins VALUES(?,?,?)', normalizedEnvEmail, s, scrypt(envAdminPassword, s));
+  } else {
+    const candidate = Buffer.from(scrypt(envAdminPassword, existing.salt));
+    const stored = Buffer.from(existing.hash);
+    if (candidate.length !== stored.length || !crypto.timingSafeEqual(candidate, stored)) {
+      const s = rand(16);
+      run('UPDATE admins SET salt=?, hash=? WHERE email=?', s, scrypt(envAdminPassword, s), normalizedEnvEmail);
+    }
   }
 } else if (!one('SELECT 1 FROM admins')) {
   console.warn('No admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) and restart.');
+}
+const SESSION_TTL_MS = 8 * 3600 * 1000;
+const runtimeFallbackSecret = crypto.randomBytes(32).toString('hex');
+function sessionSecret() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  if (hasEnvAdmin) return crypto.createHash('sha256').update('di-session:' + normalizedEnvEmail + ':' + envAdminPassword).digest('hex');
+  return runtimeFallbackSecret;
+}
+function signAdminToken(email) {
+  const exp = Date.now() + SESSION_TTL_MS;
+  const nonce = rand(16);
+  const payload = `${exp}.${nonce}.${Buffer.from(email).toString('base64url')}`;
+  const sig = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+function verifyAdminToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 4) return null;
+  const [expStr, nonce, emailB64, sig] = parts;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp <= Date.now() || !/^[a-f0-9]{32}$/.test(nonce)) return null;
+  const payload = `${expStr}.${nonce}.${emailB64}`;
+  const expected = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  if (one('SELECT 1 FROM sessions WHERE id=? AND expires>?', 'rev:' + nonce, Date.now())) return null;
+  const email = Buffer.from(emailB64, 'base64url').toString('utf8');
+  return { email, nonce, exp };
+}
+function verifyAdminCredentials(emailInput, passwordInput) {
+  const email = String(emailInput || '').trim().toLowerCase();
+  const pw = String(passwordInput || '');
+  if (!email || !pw) return false;
+  if (hasEnvAdmin) {
+    const emailMatch = email.length === normalizedEnvEmail.length && crypto.timingSafeEqual(Buffer.from(email), Buffer.from(normalizedEnvEmail));
+    const pwMatch = pw.length === envAdminPassword.length && crypto.timingSafeEqual(Buffer.from(pw), Buffer.from(envAdminPassword));
+    return emailMatch && pwMatch;
+  }
+  const a = one('SELECT * FROM admins WHERE email=?', email);
+  if (!a) return false;
+  const candidate = Buffer.from(scrypt(pw, a.salt));
+  const stored = Buffer.from(a.hash);
+  return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored);
 }
 
 const PIXEL_ID = (process.env.OPENAI_PIXEL_ID || 'XU8sUrbbRCRqD3Y5wfaM1C').trim();
@@ -187,6 +240,10 @@ label{display:block;font:600 14px Inter,sans-serif;color:#222}
 input,select,textarea{width:100%;padding:14px 15px;font:inherit;border:1.5px solid #c9c9c9;border-radius:10px;margin:6px 0 16px;background:#fff;color:#101010;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus,textarea:focus{outline:none;border-color:#101010;box-shadow:0 0 0 3px #ffd60066}
 input[type=checkbox]{width:auto}
+.pw-wrap{position:relative;margin:6px 0 16px}
+.pw-wrap input{margin:0;padding-right:50px}
+.pw-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;padding:6px;cursor:pointer;color:#444;display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
+.pw-toggle:hover,.pw-toggle:focus{color:#101010;background:#f0eee2;outline:none}
 .checkout-card{background:#fafaf7;border:1.5px solid #e6e4d8;border-radius:14px;padding:18px;display:flex;gap:16px;align-items:center;margin-bottom:22px}
 .checkout-card img{width:78px;border:2px solid #ffd600;border-radius:8px;margin:0;flex-shrink:0}
 .form-card{background:#fff;border:2px solid #101010;border-radius:16px;padding:26px;box-shadow:0 16px 36px #00000012}
@@ -267,70 +324,70 @@ function landing(c, baseUrl = '') {
   const cover = `<img class="shot" src="/cover.png" alt="Book cover of ${TITLE} by Onifade Sulaiman">`;
   const topbar = `<div class="topbar" role="region" aria-label="Happy New Discount Bonus countdown"><div class="topbar-inner"><span class="topbar-label">HAPPY NEW DISCOUNT BONUS: Ends In</span><span class="cd-boxes" id="top-cd" data-end="${deadlineAttr}"><span class="cd-box" id="cd-h">12h</span><span class="cd-sep">:</span><span class="cd-box" id="cd-m">00m</span><span class="cd-sep">:</span><span class="cd-box" id="cd-s">00s</span></span></div></div>`;
   const header = `<header><div><a class="brand" href="/">Mr. <span>Clarity</span></a><nav class="nav-links" aria-label="Page sections"><a class="hide-sm" href="#inside">Inside</a><a class="hide-sm" href="#author">Author</a><a class="hide-sm" href="#faq">FAQ</a><a href="#offer" style="color:#ffd600;font-weight:700">Get the Guide</a></nav></div></header>`;
-  const hero = `<section class="hero"><div><span class="hero-kicker">Practical Guide · Digital Ebook</span><h1>How long will you keep <mark>waiting for money</mark> to enter your account?</h1><h3>Learn how to become a <mark>daily income earner</mark> in 2027.</h3><p class="hero-body">The practical guide to earning every single day. Learn to spot problems people pay to solve, bring in real customers, and keep track of your money. Written in plain English with everyday Nigerian examples.</p><div class="hero-cover-wrap">${cover}</div></div></section>`;
-  const highlights = `<div class="highlights"><div><div><strong>55 Pages</strong><span>Short, practical, straight to the point</span></div><div><strong>10 Chapters</strong><span>Plain English, no big grammar</span></div><div><strong>30-Day Plan</strong><span>Clear daily steps to follow</span></div><div><strong>Trackers Included</strong><span>Worksheets & money sheets</span></div></div></div>`;
-  const steps = sec('How to get your copy in 3 simple steps', `<div class="grid">${[
-    ['1', 'Fill 3 quick fields', 'Just your name, email and WhatsApp number. Takes less than 20 seconds.'],
-    ['2', 'Pay by OPay transfer', 'Transfer the exact amount to the account details shown on screen and save your receipt.'],
-    ['3', 'Receive your PDF', 'Tap WhatsApp to send your receipt. Your 55-page ebook comes to you after confirmation.']
+  const hero = `<section class="hero"><div><span class="hero-kicker">Practical Guide · Digital Ebook</span><h1>How long will you keep <mark>waiting for money</mark> to enter your account?</h1><h3>Learn how to become a <mark>daily income earner</mark> in 2027.</h3><p class="hero-body">Nobody teaches you how to make money show up every day instead of once a month. This guide breaks down how to spot problems people gladly pay to solve, find buyers without begging, and actually keep what you earn. Plain English. Real Nigerian examples.</p><div class="hero-cover-wrap">${cover}</div></div></section>`;
+  const highlights = `<div class="highlights"><div><div><strong>55 Pages</strong><span>Short enough to finish this weekend</span></div><div><strong>10 Chapters</strong><span>Zero fluff, zero big grammar</span></div><div><strong>30-Day Plan</strong><span>One simple move each day</span></div><div><strong>Trackers Included</strong><span>Worksheets you can fill immediately</span></div></div></div>`;
+  const steps = sec('How you get your copy in under 2 minutes', `<div class="grid">${[
+    ['1', 'Drop 3 quick details', 'Name, email, and WhatsApp number. That is it. Takes about 20 seconds.'],
+    ['2', 'Send an OPay transfer', 'Copy the account number on the next screen, transfer the exact amount, and keep your receipt.'],
+    ['3', 'Get your PDF on WhatsApp', 'Tap the button to send your receipt. Once confirmed, your 55-page book comes straight to you.']
   ].map(([n, h, t]) => `<div class="step-card"><span class="step-num">${n}</span><h3>${h}</h3><p>${t}</p></div>`).join('')}</div>`, 'alt', 'Simple Delivery', 'how');
-  const pain = sec('Let us be honest. Being broke is not a comfortable lifestyle.', cards([
-    ['Waiting for month end', 'Your balance says the week will be long. Your salary says "not yet".'],
-    ['Asking again', 'Every basic expense means another message to a parent, relative or friend.'],
-    ['Watching others', 'Hours of scrolling other people\'s wins, with nothing earned from your own phone.'],
-    ['Ideas, no direction', 'You have five business ideas and have started none.'],
-    ['Posting, not selling', 'Your WhatsApp status is busy. Your sales are quiet.'],
-    ['Working, not moving', 'You work hard, the money comes, and by next week it has gone.']
-  ], 'pain') + '<p class="lead-copy" style="margin-top:26px">You may not need another motivational speech. You need clarity, practical knowledge, a workable plan and consistent action.</p>', '', 'The Reality');
-  const waiting = sec('What will another 90 days of doing nothing cost you?', `<div class="grid">${[
-    ['After 30 days', 'Still consuming information without testing one practical opportunity.'],
-    ['After 90 days', 'Possibly still depending on the same unreliable source of money.'],
-    ['After 365 days', 'Perhaps asking the same money questions, with no practical skill or system built.']
-  ].map(([l, t]) => `<div class="card time-card"><span class="label">${l}</span><p>${t}</p></div>`).join('')}</div><p class="lead-copy" style="margin-top:24px">Money pressures are real, and progress depends on your action and circumstances. A book cannot do the work, but it can help you decide what to do next.</p>`, 'alt', 'Think Ahead');
-  const stuck = sec('The problem is not always that you are lazy.', `<div class="stuck-grid">${[
-    'You watch endless videos and never act.',
-    'You jump from idea to idea.',
-    'You copy trending businesses without checking demand.',
-    'You buy courses and do not practise.',
-    'You wait for capital before looking for opportunities.',
-    'You post products without knowing what customers need.',
-    'You chase many income streams before one is stable.'
-  ].map((t, i) => `<div class="stuck-item"><b>0${i + 1}</b><span>${t}</span></div>`).join('')}</div><p class="lead-copy">Information you do not apply rarely pays. This book puts these issues in clear order.</p>`, '', 'The Real Bottleneck');
-  const intro = sec(`Introducing ${TITLE}`, `<div class="grid-2"><div>${cover}</div><div><p class="lead-copy">For anyone tired of money confusion. Earning is not only about working harder. It is about solving problems, creating value, building skills, attracting customers, managing money and repeating what works.</p>${ul('Nigerian examples and practical stories|Written in simple, plain English|Real business opportunities and money calculations|Action steps, worksheets and daily challenges')}<div style="margin-top:22px">${btn('YES, I WANT THE BOOK', 'intro')}</div></div></div>`, 'alt', 'The Solution');
-  const learn = sec('What you will learn inside', cards([
-    ['You do not know what to sell', 'Find problems people will pay to solve, so you can choose a product or service.'],
-    ['You think you need big capital', 'Explore options needing little or no money, and pick one that fits your resources.'],
-    ['You have skills but no customers', 'Position your skill and shape an offer that helps you find paying customers.'],
-    ['You sell but stay broke', 'Understand revenue, profit, expenses and cash flow, and protect your capital.'],
-    ['Your phone takes your time', 'Turn your smartphone into a working business tool.'],
-    ['You start and stop', 'Build a routine and work through a 30-day action plan.']
-  ]), '', 'Key Takeaways');
-  const inside = sec('A look inside all 10 chapters', CHAPTERS.map(([t, d], i) => `<details><summary><span><span class="ch-num">Chapter ${i + 1}</span>${t}</span></summary><p>${d}</p></details>`).join(''), 'alt', 'Table of Contents', 'inside');
-  const tools = sec('Practical tools included in the PDF', `<div class="grid">${[
-    ['Action Plan', '30-Day Daily Income Roadmap', 'Structured daily steps that help you move from learning to taking real action.'],
-    ['Worksheets', 'Opportunity Discovery Sheets', 'Evaluate problems, demand and starting costs before spending money on any idea.'],
-    ['Trackers', 'Income & Expense Trackers', 'Simple tables to separate sales, profit, costs and savings clearly.'],
-    ['Exercises', 'Customer & Offer Checklists', 'Practical prompts to refine what you offer and reach paying customers consistently.']
-  ].map(([tag, h, t]) => `<div class="tool-card"><span class="tag">${tag}</span><h3>${h}</h3><p>${t}</p></div>`).join('')}</div><div style="margin-top:28px;text-align:center">${btn('GET THE COMPLETE GUIDE & TOOLS', 'tools')}</div>`, 'dark', 'Bonus Tools');
-  const value = sec(`Why it is worth your ${naira(c.price)}`, `<p class="lead-copy">Think about everyday spending that disappears in hours versus a practical reference you can keep returning to while you build.</p><div class="scroll"><table class="compare"><thead><tr><th>Typical Everyday Spending</th><th class="hl">${TITLE}</th></tr></thead><tbody><tr><td>Extra data bundle, snacks or a night out</td><td><strong>55-page practical PDF you keep for life</strong></td></tr><tr><td>Gone in hours or a single day</td><td>Return to worksheets and checklists anytime</td></tr><tr><td>Does not help you pick what to sell or track cash</td><td>10 structured chapters + 30-day action plan</td></tr><tr><td>Costs about the same or more</td><td><strong>One-time ${naira(c.price)}</strong> (no subscription)</td></tr></tbody></table></div><p class="small" style="margin-top:12px">Note: This ebook is an educational resource and does not guarantee any financial return.</p><div style="margin-top:20px">${btn(`GET MY COPY FOR ${naira(c.price)}`, 'value')}</div>`, '', 'Value Breakdown');
-  const who = sec('Is this book right for you?', `<div class="grid"><div class="card for-card for-yes"><h3>This book is for you if</h3>${ul('You want consistent income|You are willing to learn and act|You have little starting capital|You have a skill and need customers|You want to manage earnings better|You want more financial independence|You are ready to start small and improve')}</div><div class="card for-card for-no"><h3>It is NOT for you if</h3>${ul('You expect overnight wealth|You want money without giving value|You want illegal or deceptive methods|You expect the author to do the work|You will not apply what you read', 'x-list')}</div></div>`, 'alt', 'Right Fit');
-  const author = sec('Meet the author: Onifade Sulaiman (Mr. Clarity)', `<div class="grid-2"><div style="max-width:380px;margin:0 auto;width:100%"><img class="shot" src="/author.jpg" alt="Onifade Sulaiman (Mr. Clarity)"></div><div><p class="lead-copy">Onifade Sulaiman is a Computer Science student at Olabisi Onabanjo University, a digital entrepreneur, digital marketing strategist, digital skills mentor and founder of Clarity Digital Academy.</p><p>His experience covers branding, digital marketing, social media management, advertising and AI-assisted digital solutions. He cares about helping young people find clarity in academics, careers, enterprise and personal growth.</p><p><b>"Still learning. Still building. Still becoming."</b></p><div class="author-tags"><span>Computer Science (OOU)</span><span>Digital Marketing Strategist</span><span>Founder, Clarity Digital Academy</span></div></div></div>`, '', 'About the Author', 'author');
-  const proof = sec('What you can check before buying', `<div class="card" style="max-width:760px"><p style="margin:0">You get ten complete chapters, a 30-day action plan, worksheets and trackers across 55 pages, exactly as listed above. <b>No fake screenshots or made-up reviews.</b> Reader feedback will only go up here after real buyers send theirs.</p></div>`, 'alt', 'Honesty First');
-  const pricing = `<section id="offer"><div class="offer narrow" style="margin:0 auto"><span class="eyebrow">Instant Digital Access</span><h2>${TITLE}</h2>${prices}<div class="offer-timer">Offer ends in <span id="offer-cd">12h 00m 00s</span></div>${ul('55-page practical PDF ebook|10 chapters in plain English|30-day action plan & worksheets|Pay once, no monthly subscription|Read on phone, tablet or computer')}${btn(`SECURE MY COPY FOR ${naira(c.price)}`, 'pricing')}<p class="small">Manual OPay transfer verification. Delivered after confirmation.</p></div></section>`;
-  const faq = sec('Questions people ask', [
-    ['Can I use it with no money?', 'It covers options needing little or no capital. Some still need time, internet, skills or other resources.'],
-    ['Can I read it on my phone?', 'Yes. Phone, tablet or computer.'],
-    ['Will I make money every day?', 'No guarantee. Results depend on your actions, skills, circumstances and opportunities.'],
-    ['How many pages?', '55.'],
-    ['Is it only for students?', 'No. Graduates, salary earners, freelancers and business owners can use it too.'],
-    ['How do I receive it?', 'Fill the 3 quick fields, transfer via OPay and send your receipt on WhatsApp. It is delivered after verification.'],
-    ['Can I print it?', 'Yes, for personal use, unless the seller states otherwise.'],
-    ['Is it a physical book?', 'No. It is a digital PDF ebook.'],
-    ['Will the price stay the same?', `Today it is ${naira(c.price)}. It may be reviewed or increased.`],
-    ['What if I need help?', 'Use the WhatsApp support link in the footer below.'],
-    ['Are refunds available?', 'Please ask the seller about refund eligibility before you buy.']
+  const pain = sec('Let us be real with each other. Being broke is exhausting.', cards([
+    ['Checking your balance twice', 'Hoping something changed since morning. Hoping the week ends before your last note does.'],
+    ['Sending that awkward message', 'Calling home, texting a friend, asking a relative again for transport, data, or food.'],
+    ['Scrolling past other people\'s wins', 'Hours online every single day, watching people sell and earn while your own phone only drains data.'],
+    ['Five ideas, zero action', 'You keep writing business plans in your head. Six months later, you still have not started one.'],
+    ['Posting every day, hearing crickets', 'Your WhatsApp status is full of flyers. Your bank alert is silent.'],
+    ['Hustling hard, staying flat', 'Money comes in today, disappears by Friday, and you honestly cannot explain where it went.']
+  ], 'pain') + '<p class="lead-copy" style="margin-top:26px">You do not need another loud motivational video telling you to wake up at 4am. You need a clear, honest plan you can actually follow this week.</p>', '', 'The Reality');
+  const waiting = sec('Think about what the next 90 days will look like if nothing changes.', `<div class="grid">${[
+    ['In 30 days', 'Still saving reels, watching tips, and telling yourself you will start next Monday.'],
+    ['In 90 days', 'Still relying on the exact same unpredictable pocket money or salary.'],
+    ['In 365 days', 'Closing another year asking the same money questions with nothing solid built yet.']
+  ].map(([l, t]) => `<div class="card time-card"><span class="label">${l}</span><p>${t}</p></div>`).join('')}</div><p class="lead-copy" style="margin-top:24px">No book can do the hustle for you. But the right playbook stops you from wasting another year guessing.</p>`, 'alt', 'Think Ahead');
+  const stuck = sec('Honestly, most people are not lazy. They are just scattered.', `<div class="stuck-grid">${[
+    'Watching endless tutorials without testing a single idea.',
+    'Switching businesses every time a new trend pops up.',
+    'Starting what your friend sells without checking if people want it.',
+    'Buying guides and leaving them unopened in your downloads folder.',
+    'Waiting to save big capital before solving one small problem.',
+    'Shouting "buy from me" instead of showing why buyers need it.',
+    'Trying to build five income streams before the first one pays a naira.'
+  ].map((t, i) => `<div class="stuck-item"><b>0${i + 1}</b><span>${t}</span></div>`).join('')}</div><p class="lead-copy">Unapplied advice does not pay bills. This book puts everything in the exact order that actually works.</p>`, '', 'Why People Stay Stuck');
+  const intro = sec(`Meet ${TITLE}`, `<div class="grid-2"><div>${cover}</div><div><p class="lead-copy">I wrote this for anyone who is tired of working hard and still feeling stuck. Earning every day is not luck and it is not magic. It comes down to spotting a real need, making a clear offer, reaching people who care, managing the profit, and repeating what works.</p>${ul('Everyday Nigerian stories and real examples|Plain English from page 1 to page 55|Simple money math so you stop guessing your profit|Action steps, worksheets and daily challenges')}<div style="margin-top:22px">${btn('YES, I WANT MY COPY', 'intro')}</div></div></div>`, 'alt', 'The Solution');
+  const learn = sec('Here is what clicks once you read this book', cards([
+    ['You never know what to sell', 'Learn how to notice small, everyday problems people already spend money fixing around you.'],
+    ['You think you need huge capital', 'See low-cost and no-capital options you can test with what is already in your hands.'],
+    ['You have a skill, no buyers', 'Package what you know properly so strangers understand why they should pay you.'],
+    ['You make sales, still stay broke', 'Stop mixing up revenue, profit, and upkeep money so your business capital stays intact.'],
+    ['Your phone eats your time', 'Turn the phone in your palm from a distraction into a tool that brings leads and sales.'],
+    ['You start strong, then disappear', 'Build a realistic daily habit backed by a step-by-step 30-day plan.']
+  ]), '', 'What Changes');
+  const inside = sec('Every single chapter inside', CHAPTERS.map(([t, d], i) => `<details><summary><span><span class="ch-num">Chapter ${i + 1}</span>${t}</span></summary><p>${d}</p></details>`).join(''), 'alt', 'Table of Contents', 'inside');
+  const tools = sec('What else comes inside the PDF', `<div class="grid">${[
+    ['Action Plan', '30-Day Daily Income Plan', 'No guessing what to do tomorrow. Open to today\'s page and follow one simple task.'],
+    ['Worksheets', 'Opportunity Discovery Sheets', 'Test whether an idea can actually sell before you spend a single naira on it.'],
+    ['Trackers', 'Income & Expense Trackers', 'Write down what enters, what leaves, and what is genuinely yours to keep.'],
+    ['Checklists', 'Customer & Offer Prompts', 'Tighten your pitch so people respond with "how much?" instead of leaving you on read.']
+  ].map(([tag, h, t]) => `<div class="tool-card"><span class="tag">${tag}</span><h3>${h}</h3><p>${t}</p></div>`).join('')}</div><div style="margin-top:28px;text-align:center">${btn('GET THE BOOK AND ALL TOOLS', 'tools')}</div>`, 'dark', 'Included Tools');
+  const value = sec(`Put ${naira(c.price)} next to what you spend without thinking`, `<p class="lead-copy">Think about the last extra data plan, meat pie and drink, or quick outing you paid for. It felt good for an hour, then it was gone.</p><div class="scroll"><table class="compare"><thead><tr><th>Money That Vanishes Fast</th><th class="hl">${TITLE}</th></tr></thead><tbody><tr><td>Extra data bundle, snacks, or a night out</td><td><strong>55-page practical PDF you keep for life</strong></td></tr><tr><td>Finished before tomorrow morning</td><td>Worksheets and checklists you can reuse anytime</td></tr><tr><td>Leaves you in the exact same spot</td><td>10 clear chapters plus a 30-day action plan</td></tr><tr><td>Costs the same or more</td><td><strong>Pay ${naira(c.price)} once</strong> (no subscription)</td></tr></tbody></table></div><p class="small" style="margin-top:12px">Honest note: This is a practical guide, not a get-rich-quick scheme. Results depend on what you actually apply.</p><div style="margin-top:20px">${btn(`GET MY COPY FOR ${naira(c.price)}`, 'value')}</div>`, '', 'Perspective');
+  const who = sec('Read this only if it sounds like you', `<div class="grid"><div class="card for-card for-yes"><h3>Grab this book if</h3>${ul('You want money coming in consistently|You are ready to read and actually try things|You are starting small with little cash|You have a skill and need steady customers|You want to stop losing track of your money|You want to stand on your own two feet|You prefer real steps over loud hype')}</div><div class="card for-card for-no"><h3>Please skip it if</h3>${ul('You are looking for overnight magic money|You want cash without offering any value|You want shortcuts, scams, or shady tricks|You expect someone else to do the work|You know you will never apply what you read', 'x-list')}</div></div>`, 'alt', 'Right Fit');
+  const author = sec('Who wrote this? Meet Onifade Sulaiman (Mr. Clarity)', `<div class="grid-2"><div style="max-width:380px;margin:0 auto;width:100%"><img class="shot" src="/author.jpg" alt="Onifade Sulaiman (Mr. Clarity)"></div><div><p class="lead-copy">I am Onifade Sulaiman, a Computer Science student at Olabisi Onabanjo University, digital entrepreneur, marketing strategist, mentor, and founder of Clarity Digital Academy.</p><p>I spend my days working on branding, digital marketing, social media, advertising, and practical AI-assisted solutions. More than anything, I love helping young people cut through noise and find real direction in school, work, and business.</p><p><b>"Still learning. Still building. Still becoming."</b></p><div class="author-tags"><span>Computer Science (OOU)</span><span>Digital Marketing Strategist</span><span>Founder, Clarity Digital Academy</span></div></div></div>`, '', 'About the Author', 'author');
+  const proof = sec('What you can verify right now', `<div class="card" style="max-width:760px"><p style="margin:0">Ten complete chapters, a 30-day action plan, worksheets, and money trackers across 55 pages, all listed clearly above. <b>No photoshopped bank alerts or made-up reviews.</b> Reader testimonials will only appear here once real buyers share them.</p></div>`, 'alt', 'Honesty First');
+  const pricing = `<section id="offer"><div class="offer narrow" style="margin:0 auto"><span class="eyebrow">Ready To Start?</span><h2>${TITLE}</h2>${prices}<div class="offer-timer">Bonus price ends in <span id="offer-cd">12h 00m 00s</span></div>${ul('55-page practical PDF ebook|10 plain-English chapters|30-day action plan and worksheets|Pay once, keep it forever|Read on phone, tablet, or laptop')}${btn(`SECURE MY COPY FOR ${naira(c.price)}`, 'pricing')}<p class="small">Simple OPay transfer. Delivered after confirmation.</p></div></section>`;
+  const faq = sec('Quick answers before you decide', [
+    ['Can I use this if I have zero money to start?', 'Yes, it covers options that need little or no capital. Some still take your time, internet, effort, or a basic skill.'],
+    ['Can I read it on my phone?', 'Yes. Phone, tablet, or laptop all work cleanly.'],
+    ['Does this guarantee I will make money every day?', 'No. Anyone promising guaranteed daily cash is lying to you. What you earn depends on your effort, skill, consistency, and market.'],
+    ['How many pages is it?', '55 focused, practical pages.'],
+    ['Is it just for students?', 'Not at all. Graduates, workers, freelancers, and small business owners can put it to work too.'],
+    ['How do I get my copy after paying?', 'Fill the 3 quick fields, transfer via OPay, and send your receipt on WhatsApp. We confirm and send the PDF right over.'],
+    ['Can I print it?', 'Yes, for your own personal use.'],
+    ['Is it a hardcopy book?', 'No, it is a digital PDF you can read anywhere right away.'],
+    ['Will the price stay this low?', `Right now it is ${naira(c.price)} during the bonus window. It can go up anytime.`],
+    ['What if I have a question?', 'Tap the WhatsApp support link at the bottom of this page.'],
+    ['What about refunds?', 'Please message support on WhatsApp before buying if you want to check refund terms.']
   ].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(''), 'alt', 'FAQ', 'faq');
-  const closing = sec('You can keep waiting for the perfect time, or you can start building today.', `<div class="grid-2"><div style="max-width:340px;margin:0 auto;width:100%">${cover}</div><div><p class="lead-copy">Buying is only the first step. Putting it to work is what counts.</p>${btn(`GET MY COPY FOR ${naira(c.price)}`, 'final')}<p class="small">One-time payment. Digital ebook. Manual payment verification.</p><p><em>"Start small, but start. Clarity grows when you move."</em> <b>Mr. Clarity</b></p></div></div>`, 'dark', 'Take Action');
+  const closing = sec('Wait for the "perfect time," or start today with what you have.', `<div class="grid-2"><div style="max-width:340px;margin:0 auto;width:100%">${cover}</div><div><p class="lead-copy">Reading the book gets you clear. Putting the steps to work gets you paid.</p>${btn(`GET MY COPY FOR ${naira(c.price)}`, 'final')}<p class="small">One-time payment. Digital PDF. Verified quickly via WhatsApp.</p><p><em>"Start small, but start. Clarity grows when you move."</em> <b>Mr. Clarity</b></p></div></div>`, 'dark', 'Your Move');
   const scripts = `<div class="sticky" id="sticky-cta"><a class="btn btn-full" href="/checkout?cta=sticky">${buy}</a></div><script>(function(){var TWELVE=12*3600*1000,top=document.getElementById('top-cd'),h=document.getElementById('cd-h'),m=document.getElementById('cd-m'),s=document.getElementById('cd-s'),o=document.getElementById('offer-cd'),end=0;if(top&&top.dataset.end){var p=Date.parse(top.dataset.end);if(!isNaN(p)&&p>Date.now())end=p}if(!end){try{var saved=Number(localStorage.getItem('di_12h_end'));if(saved>Date.now()&&saved-Date.now()<=TWELVE)end=saved}catch(e){}if(!end){end=Date.now()+TWELVE;try{localStorage.setItem('di_12h_end',String(end))}catch(e){}}}function pad(n){return(n<10?'0':'')+n}function tick(){var left=Math.max(0,Math.floor((end-Date.now())/1000));if(left===0){end=Date.now()+TWELVE;try{localStorage.setItem('di_12h_end',String(end))}catch(e){}left=12*3600}var hh=pad(Math.floor(left/3600)),mm=pad(Math.floor((left%3600)/60)),ss=pad(left%60);if(h)h.textContent=hh+'h';if(m)m.textContent=mm+'m';if(s)s.textContent=ss+'s';if(o)o.textContent=hh+'h '+mm+'m '+ss+'s'}tick();setInterval(tick,1000);var st=document.getElementById('sticky-cta');if(st){document.body.classList.add('has-sticky');window.addEventListener('scroll',function(){st.classList.toggle('show',window.scrollY>520)},{passive:true})}})();</script>`;
   return page(`${TITLE} | Mr. Clarity`, topbar + header + hero + highlights + steps + pain + waiting + stuck + intro + learn + inside + tools + value + who + author + proof + pricing + faq + closing + scripts, true, baseUrl);
 }
@@ -485,38 +542,35 @@ async function handler(req, res) {
     if (p === '/admin/login') {
       let err = '';
       run('DELETE FROM sessions WHERE expires<=?', Date.now());
-      const hasAdmin = Boolean(one('SELECT 1 FROM admins'));
+      const hasAdmin = hasEnvAdmin || Boolean(one('SELECT 1 FROM admins'));
       if (post) {
         if (limited('l' + ip, 8)) return sendAdmin('Too many attempts. Wait 15 minutes.', 429);
         if (!hasAdmin) {
           err = 'Admin account is not configured yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) on the server.';
         } else {
-          const f = await body(req), a = one('SELECT * FROM admins WHERE email=?', (f.get('email') || '').trim().toLowerCase());
-          if (a) {
-            const candidate = Buffer.from(scrypt(f.get('password') || '', a.salt));
-            const stored = Buffer.from(a.hash);
-            if (candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored)) {
-              if (jar.admin && /^[a-f0-9]{64}$/.test(jar.admin)) run('DELETE FROM sessions WHERE id=?', jar.admin);
-              const id = rand(32);
-              run('INSERT INTO sessions VALUES(?,?)', id, Date.now() + 288e5);
-              cookie('admin', id);
-              return go('/admin');
-            }
+          const f = await body(req);
+          const email = (f.get('email') || '').trim().toLowerCase();
+          const pw = f.get('password') || '';
+          if (verifyAdminCredentials(email, pw)) {
+            const signed = signAdminToken(email);
+            cookie('admin', signed, Math.floor(SESSION_TTL_MS / 1000));
+            return go('/admin');
           }
           err = 'Wrong email or password.';
         }
       } else if (!hasAdmin) {
         err = 'Admin account is not configured yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) on the server.';
       }
-      return sendAdmin(page('Admin login', `<main class="narrow"><h2>Admin login</h2><p role="alert">${esc(err)}</p><form method="post"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="btn">Log in</button></form></main>`, false, '', false));
+      const eyeOpen = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+      const eyeClosed = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+      return sendAdmin(page('Admin login', `<main class="narrow"><h2>Admin login</h2><p role="alert" style="color:#b91c1c;font-weight:600">${esc(err)}</p><form method="post" class="form-card"><label for="a-email">Email<input id="a-email" type="email" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><label for="a-pw">Password<div class="pw-wrap"><input id="a-pw" type="password" name="password" autocomplete="current-password" required><button type="button" class="pw-toggle" id="pw-toggle" aria-label="Show password" aria-pressed="false">${eyeClosed}</button></div></label><button class="btn btn-full" type="submit">Log in</button></form></main><script>(function(){var inp=document.getElementById('a-pw'),btn=document.getElementById('pw-toggle'),open=${JSON.stringify(eyeOpen).replace(/</g, '\\u003c')},closed=${JSON.stringify(eyeClosed).replace(/</g, '\\u003c')};if(!inp||!btn)return;btn.addEventListener('click',function(){var show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?open:closed;btn.setAttribute('aria-label',show?'Hide password':'Show password');btn.setAttribute('aria-pressed',show?'true':'false');inp.focus({preventScroll:true})})})();</script>`, false, '', false));
     }
     if (p.startsWith('/admin')) {
       run('DELETE FROM sessions WHERE expires<=?', Date.now());
-      const adminToken = /^[a-f0-9]{64}$/.test(jar.admin || '') ? jar.admin : '';
-      const authed = adminToken && Boolean(one('SELECT 1 FROM sessions WHERE id=? AND expires>?', adminToken, Date.now()));
-      if (!authed) return post ? sendAdmin('Unauthorized', 401) : go('/admin/login');
+      const verified = verifyAdminToken(jar.admin || '');
+      if (!verified) return post ? sendAdmin('Unauthorized', 401) : go('/admin/login');
       if (p === '/admin/logout' && post) {
-        run('DELETE FROM sessions WHERE id=?', adminToken);
+        run('INSERT OR REPLACE INTO sessions VALUES(?,?)', 'rev:' + verified.nonce, verified.exp);
         cookie('admin', '', 0);
         return go('/admin/login');
       }
