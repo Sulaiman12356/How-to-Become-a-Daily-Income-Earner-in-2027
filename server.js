@@ -15,36 +15,53 @@ const defaults = { regular: '12500', promo: '2000', offer: 'on', deadline: '', b
 for (const [k, v] of Object.entries(defaults)) db.prepare('INSERT OR IGNORE INTO settings VALUES(?,?)').run(k, v);
 const run = (q, ...a) => db.prepare(q).run(...a), one = (q, ...a) => db.prepare(q).get(...a), all = (q, ...a) => db.prepare(q).all(...a);
 const scrypt = (p, s) => crypto.scryptSync(p, s, 64).toString('hex'), rand = n => crypto.randomBytes(n).toString('hex');
-const { ADMIN_EMAIL: envAdminEmail, ADMIN_PASSWORD: envAdminPassword } = process.env;
-const normalizedEnvEmail = (envAdminEmail || '').trim().toLowerCase();
-const hasEnvAdmin = Boolean(normalizedEnvEmail && envAdminPassword && envAdminPassword.length >= 10);
-if (hasEnvAdmin) {
-  const existing = one('SELECT email, salt, hash FROM admins WHERE email=?', normalizedEnvEmail);
+const cleanEnv = v => {
+  let s = String(v ?? '').trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) s = s.slice(1, -1).trim();
+  return s;
+};
+const getEnvAdmin = () => {
+  const email = cleanEnv(process.env.ADMIN_EMAIL).toLowerCase();
+  const password = cleanEnv(process.env.ADMIN_PASSWORD);
+  const ok = Boolean(email && password && password.length >= 8);
+  return { email, password, ok };
+};
+const safeEqualText = (a, b) => {
+  const ha = crypto.createHash('sha256').update(String(a), 'utf8').digest();
+  const hb = crypto.createHash('sha256').update(String(b), 'utf8').digest();
+  return crypto.timingSafeEqual(ha, hb);
+};
+const initEnvAdmin = getEnvAdmin();
+if (initEnvAdmin.ok) {
+  const existing = one('SELECT email, salt, hash FROM admins WHERE email=?', initEnvAdmin.email);
   if (!existing) {
     const s = rand(16);
-    run('INSERT INTO admins VALUES(?,?,?)', normalizedEnvEmail, s, scrypt(envAdminPassword, s));
+    run('INSERT INTO admins VALUES(?,?,?)', initEnvAdmin.email, s, scrypt(initEnvAdmin.password, s));
   } else {
-    const candidate = Buffer.from(scrypt(envAdminPassword, existing.salt));
+    const candidate = Buffer.from(scrypt(initEnvAdmin.password, existing.salt));
     const stored = Buffer.from(existing.hash);
     if (candidate.length !== stored.length || !crypto.timingSafeEqual(candidate, stored)) {
       const s = rand(16);
-      run('UPDATE admins SET salt=?, hash=? WHERE email=?', s, scrypt(envAdminPassword, s), normalizedEnvEmail);
+      run('UPDATE admins SET salt=?, hash=? WHERE email=?', s, scrypt(initEnvAdmin.password, s), initEnvAdmin.email);
     }
   }
 } else if (!one('SELECT 1 FROM admins')) {
-  console.warn('No admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) and restart.');
+  console.warn('No admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) and restart.');
 }
 const SESSION_TTL_MS = 8 * 3600 * 1000;
 const runtimeFallbackSecret = crypto.randomBytes(32).toString('hex');
 function sessionSecret() {
-  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  if (hasEnvAdmin) return crypto.createHash('sha256').update('di-session:' + normalizedEnvEmail + ':' + envAdminPassword).digest('hex');
+  const envSecret = cleanEnv(process.env.SESSION_SECRET);
+  if (envSecret) return envSecret;
+  const envAdmin = getEnvAdmin();
+  if (envAdmin.ok) return crypto.createHash('sha256').update('di-session:' + envAdmin.email + ':' + envAdmin.password).digest('hex');
   return runtimeFallbackSecret;
 }
 function signAdminToken(email) {
   const exp = Date.now() + SESSION_TTL_MS;
   const nonce = rand(16);
-  const payload = `${exp}.${nonce}.${Buffer.from(email).toString('base64url')}`;
+  const normalized = String(email || '').trim().toLowerCase();
+  const payload = `${exp}.${nonce}.${Buffer.from(normalized).toString('base64url')}`;
   const sig = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
@@ -57,21 +74,20 @@ function verifyAdminToken(token) {
   if (!Number.isFinite(exp) || exp <= Date.now() || !/^[a-f0-9]{32}$/.test(nonce)) return null;
   const payload = `${expStr}.${nonce}.${emailB64}`;
   const expected = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('base64url');
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  if (!safeEqualText(sig, expected)) return null;
   if (one('SELECT 1 FROM sessions WHERE id=? AND expires>?', 'rev:' + nonce, Date.now())) return null;
-  const email = Buffer.from(emailB64, 'base64url').toString('utf8');
+  const email = Buffer.from(emailB64, 'base64url').toString('utf8').trim().toLowerCase();
+  const envAdmin = getEnvAdmin();
+  if (envAdmin.ok && !safeEqualText(email, envAdmin.email)) return null;
   return { email, nonce, exp };
 }
 function verifyAdminCredentials(emailInput, passwordInput) {
   const email = String(emailInput || '').trim().toLowerCase();
   const pw = String(passwordInput || '');
   if (!email || !pw) return false;
-  if (hasEnvAdmin) {
-    const emailMatch = email.length === normalizedEnvEmail.length && crypto.timingSafeEqual(Buffer.from(email), Buffer.from(normalizedEnvEmail));
-    const pwMatch = pw.length === envAdminPassword.length && crypto.timingSafeEqual(Buffer.from(pw), Buffer.from(envAdminPassword));
-    return emailMatch && pwMatch;
+  const envAdmin = getEnvAdmin();
+  if (envAdmin.ok) {
+    return safeEqualText(email, envAdmin.email) && safeEqualText(pw, envAdmin.password);
   }
   const a = one('SELECT * FROM admins WHERE email=?', email);
   if (!a) return false;
@@ -479,8 +495,9 @@ async function handler(req, res) {
   try {
     const baseUrl = siteUrl(req);
     const url = new URL(req.url, baseUrl || 'http://x'), p = url.pathname, post = req.method === 'POST', c = cfg();
-    const jar = Object.fromEntries((req.headers.cookie || '').split('; ').filter(Boolean).map(x => { const i = x.indexOf('='); return i < 0 ? [x, ''] : [x.slice(0, i), x.slice(i + 1)]; }));
-    const isHttps = isVercel || process.env.NODE_ENV === 'production' || (req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+    const jar = Object.fromEntries((req.headers.cookie || '').split(';').map(x => x.trim()).filter(Boolean).map(x => { const i = x.indexOf('='); return i < 0 ? [x, ''] : [x.slice(0, i).trim(), x.slice(i + 1).trim()]; }));
+    const proto = (req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const isHttps = isVercel || proto === 'https' || Boolean(req.socket?.encrypted);
     const sameSite = isVercel ? 'SameSite=Lax; Secure' : isHttps ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax';
     const cookies = [];
     const cookie = (k, v, maxAge) => { cookies.push(`${k}=${v}; Path=/; HttpOnly; ${sameSite}; Max-Age=${maxAge ?? (k === 'admin' ? 28800 : 2592000)}`); res.setHeader('Set-Cookie', cookies); };
@@ -489,12 +506,21 @@ async function handler(req, res) {
     if (utm) cookie('src', encodeURIComponent(utm));
     const source = utm || decodeURIComponent(jar.src || '') || 'direct';
     const log = (name, token = '') => run('INSERT INTO events VALUES(?,?,?,?,?)', sid, name, token, source, now());
-    const send = (html, code = 200, type = 'text/html; charset=utf-8', extraHeaders = {}) => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', ...extraHeaders }); res.end(html); };
+    const send = (html, code = 200, type = 'text/html; charset=utf-8', extraHeaders = {}) => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', ...(cookies.length ? { 'Set-Cookie': cookies } : {}), ...extraHeaders }); res.end(html); };
     const sendAdmin = (html, code = 200) => send(html, code, 'text/html; charset=utf-8', { 'Cache-Control': 'no-store, no-cache, must-revalidate, private', 'Pragma': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
-    const go = to => { res.writeHead(303, { Location: to, 'Cache-Control': 'no-store' }); res.end(); };
+    const go = to => { res.writeHead(303, { Location: to, 'Cache-Control': 'no-store', ...(cookies.length ? { 'Set-Cookie': cookies } : {}) }); res.end(); };
     const find = t => one('SELECT * FROM orders WHERE token=?', t || '');
     const move = (o, st, from) => { if (from.includes(o.status)) run('UPDATE orders SET status=?, updated=? WHERE token=?', st, now(), o.token); };
-    if (post && req.headers.origin) { const expectedHost = (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim(); let originHost = ''; try { originHost = new URL(req.headers.origin).host; } catch {} if (originHost !== expectedHost && originHost !== req.headers.host) return send('Forbidden', 403); }
+    if (post && req.headers.origin) {
+      let originHost = '';
+      try { originHost = new URL(req.headers.origin).host.toLowerCase(); } catch {}
+      const allowedHosts = new Set([
+        ...(req.headers['x-forwarded-host'] || '').split(',').map(h => h.trim().toLowerCase()),
+        String(req.headers.host || '').trim().toLowerCase(),
+      ].filter(Boolean));
+      try { if (baseUrl) allowedHosts.add(new URL(baseUrl).host.toLowerCase()); } catch {}
+      if (!originHost || !allowedHosts.has(originHost)) return send('Forbidden', 403);
+    }
     const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
 
     if (p === '/') { log('view'); return send(landing(c, baseUrl)); }
@@ -539,14 +565,14 @@ async function handler(req, res) {
       }
       return send(status(c, o));
     }
-    if (p === '/admin/login') {
+    if (p === '/admin/login' || p === '/admin/login/') {
       let err = '';
       run('DELETE FROM sessions WHERE expires<=?', Date.now());
-      const hasAdmin = hasEnvAdmin || Boolean(one('SELECT 1 FROM admins'));
+      const hasAdmin = getEnvAdmin().ok || Boolean(one('SELECT 1 FROM admins'));
       if (post) {
         if (limited('l' + ip, 8)) return sendAdmin('Too many attempts. Wait 15 minutes.', 429);
         if (!hasAdmin) {
-          err = 'Admin account is not configured yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) on the server.';
+          err = 'Admin account is not configured yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) on the server.';
         } else {
           const f = await body(req);
           const email = (f.get('email') || '').trim().toLowerCase();
@@ -559,11 +585,11 @@ async function handler(req, res) {
           err = 'Wrong email or password.';
         }
       } else if (!hasAdmin) {
-        err = 'Admin account is not configured yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) on the server.';
+        err = 'Admin account is not configured yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) on the server.';
       }
       const eyeOpen = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
       const eyeClosed = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
-      return sendAdmin(page('Admin login', `<main class="narrow"><h2>Admin login</h2><p role="alert" style="color:#b91c1c;font-weight:600">${esc(err)}</p><form method="post" class="form-card"><label for="a-email">Email<input id="a-email" type="email" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><label for="a-pw">Password<div class="pw-wrap"><input id="a-pw" type="password" name="password" autocomplete="current-password" required><button type="button" class="pw-toggle" id="pw-toggle" aria-label="Show password" aria-pressed="false">${eyeClosed}</button></div></label><button class="btn btn-full" type="submit">Log in</button></form></main><script>(function(){var inp=document.getElementById('a-pw'),btn=document.getElementById('pw-toggle'),open=${JSON.stringify(eyeOpen).replace(/</g, '\\u003c')},closed=${JSON.stringify(eyeClosed).replace(/</g, '\\u003c')};if(!inp||!btn)return;btn.addEventListener('click',function(){var show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?open:closed;btn.setAttribute('aria-label',show?'Hide password':'Show password');btn.setAttribute('aria-pressed',show?'true':'false');inp.focus({preventScroll:true})})})();</script>`, false, '', false));
+      return sendAdmin(page('Admin login', `<main class="narrow"><h2>Admin login</h2><p role="alert" style="color:#b91c1c;font-weight:600">${esc(err)}</p><form method="post" action="/admin/login" class="form-card"><label for="a-email">Email<input id="a-email" type="email" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><label for="a-pw">Password<div class="pw-wrap"><input id="a-pw" type="password" name="password" autocomplete="current-password" required><button type="button" class="pw-toggle" id="pw-toggle" aria-label="Show password" aria-pressed="false">${eyeClosed}</button></div></label><button class="btn btn-full" type="submit">Log in</button></form></main><script>(function(){var inp=document.getElementById('a-pw'),btn=document.getElementById('pw-toggle'),open=${JSON.stringify(eyeOpen).replace(/</g, '\\u003c')},closed=${JSON.stringify(eyeClosed).replace(/</g, '\\u003c')};if(!inp||!btn)return;btn.addEventListener('click',function(){var show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?open:closed;btn.setAttribute('aria-label',show?'Hide password':'Show password');btn.setAttribute('aria-pressed',show?'true':'false');inp.focus({preventScroll:true})})})();</script>`, false, '', false));
     }
     if (p.startsWith('/admin')) {
       run('DELETE FROM sessions WHERE expires<=?', Date.now());
