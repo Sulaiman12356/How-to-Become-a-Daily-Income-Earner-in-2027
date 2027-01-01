@@ -281,9 +281,32 @@ input[type=checkbox]{width:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left;white-space:nowrap}
 .bar{background:#101010;height:10px;border-radius:4px}
-footer{background:#101010;color:#d0d0d0!important;padding:34px 20px;border-top:1px solid #242424}
+footer{background:#101010;color:#d0d0d0!important;padding:34px 20px;border-top:1px solid #242424;text-align:center}
 footer a{color:#ffd600;text-decoration:none}
 footer a:hover{text-decoration:underline}
+.admin-lock{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:10px;width:30px;height:30px;border-radius:999px;color:#fff!important;opacity:.45;transition:opacity .2s,background .2s;border:1px solid transparent}
+.admin-lock:hover,.admin-lock:focus{opacity:.95;background:#ffffff18;text-decoration:none;border-color:#ffffff33}
+.admin-main{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
+.admin-hdr{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.admin-hdr h2{margin:0;font-size:clamp(22px,5vw,28px)}
+.admin-hdr .btn,.admin-logout-btn{padding:10px 18px;font-size:14px;width:auto}
+.admin-panel{background:#fff;border:1px solid #e6e4d8;border-radius:14px;padding:18px;margin:18px 0;box-shadow:0 6px 20px #00000008}
+.admin-panel h3{margin:0 0 14px;font-size:17px}
+.kpi-grid{display:grid;gap:12px;grid-template-columns:repeat(3,1fr);margin:16px 0}
+.kpi-card{background:#fff;border:1px solid #e6e4d8;border-top:4px solid #ffd600;border-radius:12px;padding:16px;box-shadow:0 4px 14px #00000008}
+.kpi-card span{display:block;font:600 12px/1.3 Inter,sans-serif;color:#555;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.kpi-card strong{display:block;font:800 clamp(18px,4vw,24px)/1.2 Montserrat,sans-serif;color:#101010;word-break:break-word}
+.funnel-row{margin:10px 0}
+.funnel-label{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:4px}
+.funnel-track{background:#f0eee2;height:10px;border-radius:999px;overflow:hidden}
+.funnel-fill{background:#101010;height:100%;border-radius:999px}
+.admin-main .scroll{-webkit-overflow-scrolling:touch;border:1px solid #eee;border-radius:10px}
+.admin-main table tr:nth-child(even) td{background:#fafaf7}
+.admin-main table th{background:#101010;color:#fff;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 12px}
+.admin-main table td{padding:10px 12px}
+.admin-meta{background:#101010;color:#f5f5f5;border-radius:14px;padding:18px;margin:16px 0;line-height:1.7}
+.admin-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.admin-actions .btn{flex:1;min-width:150px;padding:12px 16px;font-size:14px}
 .sticky{display:none}
 @media(max-width:720px){
   section{padding:52px 18px}
@@ -293,7 +316,16 @@ footer a:hover{text-decoration:underline}
   .offer{padding:26px 20px}
   .sticky{display:block;position:fixed;left:0;right:0;bottom:0;background:#101010;padding:10px 14px;border-top:2px solid #ffd600;z-index:35;transform:translateY(110%);transition:transform .25s ease;box-shadow:0 -8px 24px #00000040}
   .sticky.show{transform:translateY(0)}
-  body.has-sticky footer{padding-bottom:88px}
+  body.has-sticky footer{padding-bottom:108px}
+  .admin-lock{display:inline-flex;margin:14px auto 0;width:44px;height:44px;opacity:.75;border:1px solid #ffffff38;background:#ffffff12}
+  .admin-lock svg{width:20px;height:20px}
+  .footer-break{display:block;height:0}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .kpi-card{padding:13px}
+  .admin-main{padding:18px 12px 44px}
+  .admin-panel{padding:14px}
+  .admin-hdr .btn,.admin-logout-btn{width:auto}
+  .admin-main input,.admin-main select,.admin-main textarea{font-size:16px}
 }`;
 function siteUrl(req) {
   if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, '');
@@ -308,7 +340,7 @@ const page = (title, body, index, baseUrl = '', includePixel = true) => `<!docty
 <meta name="description" content="Discover practical ways to build consistent income, start with little capital, find customers and manage your money with Mr. Clarity's 55-page ebook.">
 ${index ? `<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="A practical 55-page ebook by Mr. Clarity."><meta property="og:image" content="${esc(baseUrl)}/cover.png"><meta name="twitter:card" content="summary_large_image">` : '<meta name="robots" content="noindex,nofollow">'}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Anton&family=Montserrat:wght@700;800&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>${body}
-<footer class="small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} Onifade Sulaiman · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://wa.me/${esc(cfg().whatsapp)}">Support</a>${index ? `<a href="/admin" rel="nofollow" aria-label="Admin login" title="Admin" style="display:inline-flex;vertical-align:middle;margin-left:10px;opacity:0.28;color:#fff;transition:opacity .2s" onmouseover="this.style.opacity=0.8" onmouseout="this.style.opacity=0.28" onfocus="this.style.opacity=0.8" onblur="this.style.opacity=0.28"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>` : ''}</footer></body></html>`;
+<footer class="small">© ${new Date().getFullYear()} Onifade Sulaiman · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://wa.me/${esc(cfg().whatsapp)}">Support</a>${index ? `<span class="footer-break"></span><a href="/admin" class="admin-lock" rel="nofollow" aria-label="Admin login" title="Admin"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>` : ''}</footer></body></html>`;
 
 const sec = (h, inner, cls = '', eyebrow = '', id = '') => `<section${id ? ` id="${id}"` : ''} class="${cls}"><div><div class="sec-head">${eyebrow ? `<span class="eyebrow">${eyebrow}</span>` : ''}<h2>${h}</h2></div>${inner}</div></section>`;
 const cards = (list, cls = '') => `<div class="grid">${list.map(([h, t], i) => `<div class="card ${cls}">${cls === 'pain' ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>` : ''}<h3>${h}</h3><p>${t}</p></div>`).join('')}</div>`;
@@ -342,11 +374,6 @@ function landing(c, baseUrl = '') {
   const header = `<header><div><a class="brand" href="/">Mr. <span>Clarity</span></a><nav class="nav-links" aria-label="Page sections"><a class="hide-sm" href="#inside">Inside</a><a class="hide-sm" href="#author">Author</a><a class="hide-sm" href="#faq">FAQ</a><a href="#offer" style="color:#ffd600;font-weight:700">Get the Guide</a></nav></div></header>`;
   const hero = `<section class="hero"><div><span class="hero-kicker">Practical Guide · Digital Ebook</span><h1>How long will you keep <mark>waiting for money</mark> to enter your account?</h1><h3>Learn how to become a <mark>daily income earner</mark> in 2027.</h3><p class="hero-body">Nobody teaches you how to make money show up every day instead of once a month. This guide breaks down how to spot problems people gladly pay to solve, find buyers without begging, and actually keep what you earn. Plain English. Real Nigerian examples.</p><div class="hero-cover-wrap">${cover}</div></div></section>`;
   const highlights = `<div class="highlights"><div><div><strong>55 Pages</strong><span>Short enough to finish this weekend</span></div><div><strong>10 Chapters</strong><span>Zero fluff, zero big grammar</span></div><div><strong>30-Day Plan</strong><span>One simple move each day</span></div><div><strong>Trackers Included</strong><span>Worksheets you can fill immediately</span></div></div></div>`;
-  const steps = sec('How you get your copy in under 2 minutes', `<div class="grid">${[
-    ['1', 'Drop 3 quick details', 'Name, email, and WhatsApp number. That is it. Takes about 20 seconds.'],
-    ['2', 'Send an OPay transfer', 'Copy the account number on the next screen, transfer the exact amount, and keep your receipt.'],
-    ['3', 'Get your PDF on WhatsApp', 'Tap the button to send your receipt. Once confirmed, your 55-page book comes straight to you.']
-  ].map(([n, h, t]) => `<div class="step-card"><span class="step-num">${n}</span><h3>${h}</h3><p>${t}</p></div>`).join('')}</div>`, 'alt', 'Simple Delivery', 'how');
   const pain = sec('Let us be real with each other. Being broke is exhausting.', cards([
     ['Checking your balance twice', 'Hoping something changed since morning. Hoping the week ends before your last note does.'],
     ['Sending that awkward message', 'Calling home, texting a friend, asking a relative again for transport, data, or food.'],
@@ -405,7 +432,7 @@ function landing(c, baseUrl = '') {
   ].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(''), 'alt', 'FAQ', 'faq');
   const closing = sec('Wait for the "perfect time," or start today with what you have.', `<div class="grid-2"><div style="max-width:340px;margin:0 auto;width:100%">${cover}</div><div><p class="lead-copy">Reading the book gets you clear. Putting the steps to work gets you paid.</p>${btn(`GET MY COPY FOR ${naira(c.price)}`, 'final')}<p class="small">One-time payment. Digital PDF. Verified quickly via WhatsApp.</p><p><em>"Start small, but start. Clarity grows when you move."</em> <b>Mr. Clarity</b></p></div></div>`, 'dark', 'Your Move');
   const scripts = `<div class="sticky" id="sticky-cta"><a class="btn btn-full" href="/checkout?cta=sticky">${buy}</a></div><script>(function(){var TWELVE=12*3600*1000,top=document.getElementById('top-cd'),h=document.getElementById('cd-h'),m=document.getElementById('cd-m'),s=document.getElementById('cd-s'),o=document.getElementById('offer-cd'),end=0;if(top&&top.dataset.end){var p=Date.parse(top.dataset.end);if(!isNaN(p)&&p>Date.now())end=p}if(!end){try{var saved=Number(localStorage.getItem('di_12h_end'));if(saved>Date.now()&&saved-Date.now()<=TWELVE)end=saved}catch(e){}if(!end){end=Date.now()+TWELVE;try{localStorage.setItem('di_12h_end',String(end))}catch(e){}}}function pad(n){return(n<10?'0':'')+n}function tick(){var left=Math.max(0,Math.floor((end-Date.now())/1000));if(left===0){end=Date.now()+TWELVE;try{localStorage.setItem('di_12h_end',String(end))}catch(e){}left=12*3600}var hh=pad(Math.floor(left/3600)),mm=pad(Math.floor((left%3600)/60)),ss=pad(left%60);if(h)h.textContent=hh+'h';if(m)m.textContent=mm+'m';if(s)s.textContent=ss+'s';if(o)o.textContent=hh+'h '+mm+'m '+ss+'s'}tick();setInterval(tick,1000);var st=document.getElementById('sticky-cta');if(st){document.body.classList.add('has-sticky');window.addEventListener('scroll',function(){st.classList.toggle('show',window.scrollY>520)},{passive:true})}})();</script>`;
-  return page(`${TITLE} | Mr. Clarity`, topbar + header + hero + highlights + steps + pain + waiting + stuck + intro + learn + inside + tools + value + who + author + proof + pricing + faq + closing + scripts, true, baseUrl);
+  return page(`${TITLE} | Mr. Clarity`, topbar + header + hero + highlights + pain + waiting + stuck + intro + learn + inside + tools + value + who + author + proof + pricing + faq + closing + scripts, true, baseUrl);
 }
 
 function checkout(c, o = {}, err = '') {
@@ -459,20 +486,27 @@ function admin(c, q) {
   const sort = { new: 'created DESC', old: 'created', amount: 'price DESC' }[q.get('sort')] || 'created DESC';
   const rows = all(`SELECT * FROM orders WHERE (name||email||phone||ref) LIKE ? AND (?='' OR status=?) ORDER BY ${sort} LIMIT 200`, like, f, f);
   const daily = all(`SELECT d, SUM(v) v, SUM(l) l, SUM(p) p, SUM(r) r FROM (SELECT substr(at,1,10) d, COUNT(DISTINCT sid) v,0 l,0 p,0 r FROM events WHERE name='view' GROUP BY d UNION ALL SELECT substr(created,1,10),0,COUNT(*),0,0 FROM orders GROUP BY 1 UNION ALL SELECT substr(paid_at,1,10),0,0,COUNT(*),SUM(verified) FROM orders WHERE paid_at IS NOT NULL AND status!='cancelled' GROUP BY 1) WHERE d BETWEEN ? AND ? GROUP BY d ORDER BY d DESC`, from, to);
-  const table = (h, r) => `<div class="scroll"><table><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${r.map(x => `<tr>${x.map(y => `<td>${y}</td>`).join('')}</tr>`).join('') || '<tr><td>Nothing yet</td></tr>'}</table></div>`;
-  return page('Admin', `<main><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Dashboard</h2><form method="post" action="/admin/logout"><button class="btn" type="submit">Log out</button></form></div><form class="grid"><label>From<input type="date" name="from" value="${esc(from)}"></label><label>To<input type="date" name="to" value="${esc(to)}"></label><label>Search<input name="s" value="${esc(s)}"></label><label>Status<select name="f"><option value="">All</option>${['new', 'payment_viewed', 'whatsapp_clicked', 'reported', 'review', 'confirmed', 'delivered', 'cancelled'].map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Sort<select name="sort"><option value="new">Newest</option><option value="old">Oldest</option><option value="amount">Amount</option></select></label><button class="btn">Apply</button></form>
-${cards([['Verified revenue', naira(m.revenue)], ['Average order', naira(m.paid ? Math.round(m.revenue / m.paid) : 0)], ['Leads / pending / cancelled', `${m.leads} / ${m.pending || 0} / ${m.cancelled || 0}`], ['Visitor to lead', pct(m.leads, visitors)], ['Lead to paid', pct(m.paid, m.leads)], ['Visitor to paid', pct(m.paid, visitors)]])}
-<h3>Funnel</h3>${funnel.map(([n, v]) => `${n}: ${v}<div class="bar" style="width:${Math.min(100, v / (visitors || 1) * 100)}%"></div>`).join('')}
-<h3>Button clicks by section</h3>${table(['Section', 'Visitors'], all(`SELECT token, COUNT(DISTINCT sid) c FROM events WHERE name='cta' AND at BETWEEN ? AND ? GROUP BY token ORDER BY c DESC`, ...range).map(r => [esc(r.token), r.c]))}
-<h3>Daily (UTC)</h3>${table(['Date', 'Visitors', 'Leads', 'Sales', 'Revenue'], daily.map(r => [r.d, r.v, r.l, r.p, naira(r.r)]))}
-<h3>Orders</h3>${table(['Order', 'Name', 'Email', 'Phone', 'Price', 'Status', 'Source', 'Form filled (Lagos)', 'Last activity'], rows.map(o => [`<a href="/admin/order/${o.token}">${o.ref}</a>`, esc(o.name), esc(o.email), o.phone, naira(o.price), o.status, esc(o.source), when(o.created), when(o.updated)]))}
-<h3>Settings</h3><form method="post" action="/admin/settings" class="grid">${Object.keys(defaults).map(k => `<label>${k}${k === 'deadline' ? ' (e.g. 2027-01-15T23:59+01:00)' : k === 'offer' ? ' (on/off)' : ''}<input name="${k}" value="${esc(c[k])}"></label>`).join('')}<button class="btn" onclick="return confirm('Save settings?')">Save</button></form></main>`, false, '', false);
+  const table = (h, r) => `<div class="scroll"><table><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${r.map(x => `<tr>${x.map(y => `<td>${y}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${h.length}">Nothing yet</td></tr>`}</table></div>`;
+  const kpis = [['Verified revenue', naira(m.revenue)], ['Average order', naira(m.paid ? Math.round(m.revenue / m.paid) : 0)], ['Leads / Pending / Cancelled', `${m.leads} / ${m.pending || 0} / ${m.cancelled || 0}`], ['Visitor to lead', pct(m.leads, visitors)], ['Lead to paid', pct(m.paid, m.leads)], ['Visitor to paid', pct(m.paid, visitors)]];
+  const adminBar = `<header><div><a class="brand" href="/admin">Mr. <span>Clarity</span> · Admin</a><form method="post" action="/admin/logout" style="margin:0"><button class="btn admin-logout-btn" type="submit">Log out</button></form></div></header>`;
+  return page('Admin', `${adminBar}<main class="admin-main"><div class="admin-hdr"><h2>Dashboard</h2><a href="/" class="small" style="font-weight:600;text-decoration:underline">View landing page</a></div>
+<div class="kpi-grid">${kpis.map(([l, v]) => `<div class="kpi-card"><span>${l}</span><strong>${v}</strong></div>`).join('')}</div>
+<div class="admin-panel"><h3>Filter Orders &amp; Stats</h3><form class="grid"><label>From<input type="date" name="from" value="${esc(from)}"></label><label>To<input type="date" name="to" value="${esc(to)}"></label><label>Search<input name="s" placeholder="Name, email, phone, ref" value="${esc(s)}"></label><label>Status<select name="f"><option value="">All</option>${['new', 'payment_viewed', 'whatsapp_clicked', 'reported', 'review', 'confirmed', 'delivered', 'cancelled'].map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Sort<select name="sort"><option value="new"${q.get('sort') === 'new' ? ' selected' : ''}>Newest</option><option value="old"${q.get('sort') === 'old' ? ' selected' : ''}>Oldest</option><option value="amount"${q.get('sort') === 'amount' ? ' selected' : ''}>Amount</option></select></label><div style="display:flex;align-items:flex-end"><button class="btn btn-full" style="margin-bottom:16px">Apply</button></div></form></div>
+<div class="admin-panel"><h3>Funnel</h3>${funnel.map(([n, v]) => `<div class="funnel-row"><div class="funnel-label"><span>${n}</span><span>${v}</span></div><div class="funnel-track"><div class="funnel-fill" style="width:${Math.min(100, v / (visitors || 1) * 100)}%"></div></div></div>`).join('')}</div>
+<div class="admin-panel"><h3>Orders (${rows.length})</h3><p class="small" style="margin:0 0 10px">Swipe sideways on smaller screens to see all columns.</p>${table(['Order', 'Name', 'Email', 'Phone', 'Price', 'Status', 'Source', 'Form filled (Lagos)', 'Last activity'], rows.map(o => [`<a href="/admin/order/${o.token}" style="font-weight:700;text-decoration:underline">${o.ref}</a>`, esc(o.name), esc(o.email), o.phone, naira(o.price), o.status, esc(o.source), when(o.created), when(o.updated)]))}</div>
+<div class="admin-panel"><h3>Button clicks by section</h3>${table(['Section', 'Visitors'], all(`SELECT token, COUNT(DISTINCT sid) c FROM events WHERE name='cta' AND at BETWEEN ? AND ? GROUP BY token ORDER BY c DESC`, ...range).map(r => [esc(r.token), r.c]))}</div>
+<div class="admin-panel"><h3>Daily (UTC)</h3>${table(['Date', 'Visitors', 'Leads', 'Sales', 'Revenue'], daily.map(r => [r.d, r.v, r.l, r.p, naira(r.r)]))}</div>
+<div class="admin-panel"><h3>Settings</h3><form method="post" action="/admin/settings" class="grid">${Object.keys(defaults).map(k => `<label>${k}${k === 'deadline' ? ' (e.g. 2027-01-15T23:59+01:00)' : k === 'offer' ? ' (on/off)' : ''}<input name="${k}" value="${esc(c[k])}"></label>`).join('')}<div style="display:flex;align-items:flex-end"><button class="btn btn-full" style="margin-bottom:16px" onclick="return confirm('Save settings?')">Save settings</button></div></form></div></main>`, false, '', false);
 }
 function orderPage(o) {
   const wa = `https://wa.me/${o.phone}?text=${encodeURIComponent(`Hello ${o.name},\n\nThank you for purchasing ${TITLE.toUpperCase()}.\n${o.paid_at ? 'Your payment has been confirmed.\nYour ebook is ready for delivery.' : 'We are checking your payment.'}\nThank you for supporting Mr. Clarity.`)}`;
   const timeline = all('SELECT name, at FROM events WHERE token=? ORDER BY at', o.token);
-  return page('Order ' + o.ref, `<main class="narrow"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><a href="/admin">Back</a><form method="post" action="/admin/logout"><button class="btn" type="submit" style="padding:8px 16px;font-size:14px">Log out</button></form></div><h2>${o.ref}</h2><p>${esc(o.name)}<br>${esc(o.email)}<br>+${o.phone}<br>${naira(o.price)}, ${o.status}<br>Form filled: ${when(o.created)}<br>Paid: ${o.paid_at || 'no'}<br>Delivered: ${o.delivered_at || 'no'}</p><p><a href="${wa}" target="_blank" rel="noopener">WhatsApp customer</a> · <a href="mailto:${esc(o.email)}">Email</a></p>
-<form method="post" onsubmit="return confirm('Apply this change?')"><label>Action<select name="action"><option value="">Save note only</option><option value="confirmed">Mark payment confirmed</option><option value="delivered">Mark delivered</option><option value="review">Flag for review</option><option value="cancelled">Cancel</option></select></label><label>Amount received (for confirmation)<input type="number" name="amount" value="${o.verified || o.price}"></label><label>Transaction reference<input name="txref" value="${esc(o.txref)}"></label><label>Internal notes<textarea name="notes">${esc(o.notes)}</textarea></label><button class="btn">Save</button></form><h3>Timeline</h3><ul>${timeline.map(e => `<li>${e.at.slice(0, 16)} ${e.name}</li>`).join('')}</ul></main>`, false, '', false);
+  const adminBar = `<header><div><a class="brand" href="/admin">Mr. <span>Clarity</span> · Admin</a><form method="post" action="/admin/logout" style="margin:0"><button class="btn admin-logout-btn" type="submit">Log out</button></form></div></header>`;
+  return page('Order ' + o.ref, `${adminBar}<main class="admin-main" style="max-width:720px"><div class="admin-hdr"><h2>Order ${o.ref}</h2><a href="/admin" class="small" style="font-weight:700;text-decoration:underline">&larr; Back to dashboard</a></div>
+<div class="admin-meta"><strong>${esc(o.name)}</strong><br>${esc(o.email)}<br>+${o.phone}<br>Amount: <b>${naira(o.price)}</b> &middot; Status: <b>${esc(o.status)}</b><br>Form filled: ${when(o.created)}<br>Paid: ${o.paid_at || 'no'}<br>Delivered: ${o.delivered_at || 'no'}</div>
+<div class="admin-actions"><a class="btn btn-wa" href="${wa}" target="_blank" rel="noopener">WhatsApp customer</a><a class="btn" href="mailto:${esc(o.email)}">Email customer</a></div>
+<div class="admin-panel"><h3>Update Order</h3><form method="post" onsubmit="return confirm('Apply this change?')"><label>Action<select name="action"><option value="">Save note only</option><option value="confirmed">Mark payment confirmed</option><option value="delivered">Mark delivered</option><option value="review">Flag for review</option><option value="cancelled">Cancel</option></select></label><label>Amount received (for confirmation)<input type="number" name="amount" value="${o.verified || o.price}"></label><label>Transaction reference<input name="txref" value="${esc(o.txref)}"></label><label>Internal notes<textarea name="notes" rows="4">${esc(o.notes)}</textarea></label><button class="btn btn-full">Save changes</button></form></div>
+<div class="admin-panel"><h3>Timeline</h3><ul style="margin:0;padding-left:20px">${timeline.map(e => `<li>${e.at.slice(0, 16)} ${e.name}</li>`).join('') || '<li>No events yet</li>'}</ul></div></main>`, false, '', false);
 }
 
 const hits = new Map();
