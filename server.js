@@ -1,5 +1,5 @@
 // Needs Node 22.13+ (built-in SQLite). No npm packages.
-const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), tls = require('node:tls');
 const { DatabaseSync } = require('node:sqlite');
 const isVercel = Boolean(process.env.VERCEL);
 const dbFile = process.env.DB_FILE || (isVercel ? path.join('/tmp', 'data.db') : path.join(__dirname, 'data.db'));
@@ -8,6 +8,7 @@ db.exec(`
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS admins(email TEXT PRIMARY KEY, salt TEXT, hash TEXT);
 CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, expires INTEGER);
+CREATE TABLE IF NOT EXISTS reset_tokens(token_hash TEXT PRIMARY KEY, email TEXT, expires INTEGER, used INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS orders(token TEXT PRIMARY KEY, ref TEXT UNIQUE, name TEXT, email TEXT, phone TEXT, price INTEGER, status TEXT, source TEXT, verified INTEGER, txref TEXT, paid_at TEXT, delivered_at TEXT, notes TEXT DEFAULT '', created TEXT, updated TEXT);
 CREATE TABLE IF NOT EXISTS events(sid TEXT, name TEXT, token TEXT, source TEXT, at TEXT);
 CREATE INDEX IF NOT EXISTS ev ON events(at,name);`);
@@ -31,8 +32,25 @@ const safeEqualText = (a, b) => {
   const hb = crypto.createHash('sha256').update(String(b), 'utf8').digest();
   return crypto.timingSafeEqual(ha, hb);
 };
+const getMeta = k => (one('SELECT v FROM settings WHERE k=?', k) || {}).v || '';
+const setMeta = (k, v) => run('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, String(v));
+const getGmailConfig = () => {
+  const user = cleanEnv(process.env.GMAIL_USER).toLowerCase();
+  const appPassword = cleanEnv(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
+  const ok = Boolean(user && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user) && appPassword.length >= 8);
+  return { user, appPassword, ok };
+};
+const getAdminEmail = () => {
+  const envAdmin = getEnvAdmin();
+  if (envAdmin.email) return envAdmin.email;
+  const row = one('SELECT email FROM admins LIMIT 1');
+  if (row && row.email) return String(row.email).trim().toLowerCase();
+  const gmail = getGmailConfig();
+  return gmail.ok ? gmail.user : '';
+};
+const hasPwOverride = () => Boolean(getMeta('admin_pw_override'));
 const initEnvAdmin = getEnvAdmin();
-if (initEnvAdmin.ok) {
+if (initEnvAdmin.ok && !hasPwOverride()) {
   const existing = one('SELECT email, salt, hash FROM admins WHERE email=?', initEnvAdmin.email);
   if (!existing) {
     const s = rand(16);
@@ -49,6 +67,7 @@ if (initEnvAdmin.ok) {
   console.warn('No admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) and restart.');
 }
 const SESSION_TTL_MS = 8 * 3600 * 1000;
+const RESET_TTL_MS = 15 * 60 * 1000;
 const runtimeFallbackSecret = crypto.randomBytes(32).toString('hex');
 function sessionSecret() {
   const envSecret = cleanEnv(process.env.SESSION_SECRET);
@@ -72,13 +91,15 @@ function verifyAdminToken(token) {
   const [expStr, nonce, emailB64, sig] = parts;
   const exp = Number(expStr);
   if (!Number.isFinite(exp) || exp <= Date.now() || !/^[a-f0-9]{32}$/.test(nonce)) return null;
+  const minIat = Number(getMeta('min_session_iat') || 0);
+  if (minIat > 0 && (exp - SESSION_TTL_MS) < minIat) return null;
   const payload = `${expStr}.${nonce}.${emailB64}`;
   const expected = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('base64url');
   if (!safeEqualText(sig, expected)) return null;
   if (one('SELECT 1 FROM sessions WHERE id=? AND expires>?', 'rev:' + nonce, Date.now())) return null;
   const email = Buffer.from(emailB64, 'base64url').toString('utf8').trim().toLowerCase();
   const envAdmin = getEnvAdmin();
-  if (envAdmin.ok && !safeEqualText(email, envAdmin.email)) return null;
+  if (envAdmin.email && !safeEqualText(email, envAdmin.email)) return null;
   return { email, nonce, exp };
 }
 function verifyAdminCredentials(emailInput, passwordInput) {
@@ -86,6 +107,14 @@ function verifyAdminCredentials(emailInput, passwordInput) {
   const pw = String(passwordInput || '');
   if (!email || !pw) return false;
   const envAdmin = getEnvAdmin();
+  if (hasPwOverride()) {
+    if (envAdmin.email && !safeEqualText(email, envAdmin.email)) return false;
+    const a = one('SELECT * FROM admins WHERE email=?', email);
+    if (!a) return false;
+    const candidate = Buffer.from(scrypt(pw, a.salt));
+    const stored = Buffer.from(a.hash);
+    return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored);
+  }
   if (envAdmin.ok) {
     return safeEqualText(email, envAdmin.email) && safeEqualText(pw, envAdmin.password);
   }
@@ -94,6 +123,107 @@ function verifyAdminCredentials(emailInput, passwordInput) {
   const candidate = Buffer.from(scrypt(pw, a.salt));
   const stored = Buffer.from(a.hash);
   return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored);
+}
+function updateAdminPassword(email, newPassword) {
+  const normalized = String(email || '').trim().toLowerCase();
+  const s = rand(16);
+  const hash = scrypt(newPassword, s);
+  run('INSERT INTO admins(email,salt,hash) VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET salt=excluded.salt, hash=excluded.hash', normalized, s, hash);
+  const stamp = String(Date.now());
+  setMeta('admin_pw_override', stamp);
+  setMeta('min_session_iat', stamp);
+  run('DELETE FROM sessions');
+}
+function signResetToken(email) {
+  const exp = Date.now() + RESET_TTL_MS;
+  const nonce = rand(16);
+  const normalized = String(email || '').trim().toLowerCase();
+  const ver = getMeta('admin_pw_override') || '0';
+  const payload = `${exp}.${nonce}.${Buffer.from(normalized).toString('base64url')}.${ver}`;
+  const sig = crypto.createHmac('sha256', sessionSecret()).update('reset:' + payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+function verifyResetToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 5) return null;
+  const [expStr, nonce, emailB64, ver, sig] = parts;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp <= Date.now() || !/^[a-f0-9]{32}$/.test(nonce)) return null;
+  const payload = `${expStr}.${nonce}.${emailB64}.${ver}`;
+  const expected = crypto.createHmac('sha256', sessionSecret()).update('reset:' + payload).digest('base64url');
+  if (!safeEqualText(sig, expected)) return null;
+  const curVer = getMeta('admin_pw_override') || '0';
+  if (!safeEqualText(ver, curVer)) return null;
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  if (one('SELECT 1 FROM reset_tokens WHERE token_hash=? AND used=1', tokenHash)) return null;
+  const email = Buffer.from(emailB64, 'base64url').toString('utf8').trim().toLowerCase();
+  const envAdmin = getEnvAdmin();
+  if (envAdmin.email && !safeEqualText(email, envAdmin.email)) return null;
+  return { email, exp, tokenHash };
+}
+function stripHeader(v) { return String(v ?? '').replace(/[\r\n]+/g, ' ').trim(); }
+function sendGmail({ to, subject, html }) {
+  const gmail = getGmailConfig();
+  if (!gmail.ok) return Promise.reject(new Error('Gmail SMTP is not configured.'));
+  const cleanTo = stripHeader(to);
+  const cleanFrom = stripHeader(gmail.user);
+  const cleanSubject = stripHeader(subject);
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(cleanTo)) return Promise.reject(new Error('Invalid recipient email.'));
+  const normalizedBody = String(html || '').replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
+  const message = [
+    `From: "Mr. Clarity Admin" <${cleanFrom}>`,
+    `To: <${cleanTo}>`,
+    `Subject: ${cleanSubject}`,
+    `Date: ${new Date().toUTCString()}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/html; charset=UTF-8',
+    '',
+    normalizedBody,
+    '.',
+    '',
+  ].join('\r\n');
+  return new Promise((resolve, reject) => {
+    let settled = false, buf = '', step = 0;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      try { socket.end(); socket.destroy(); } catch {}
+      if (err) reject(err); else resolve(true);
+    };
+    const socket = tls.connect({ host: 'smtp.gmail.com', port: 465, servername: 'smtp.gmail.com', rejectUnauthorized: true });
+    socket.setTimeout(10000, () => finish(new Error('Gmail SMTP timed out.')));
+    socket.on('error', (err) => finish(err));
+    const sendCmd = (line) => socket.write(line + '\r\n');
+    const cmds = [
+      () => sendCmd('EHLO localhost'),
+      () => sendCmd('AUTH LOGIN'),
+      () => sendCmd(Buffer.from(cleanFrom, 'utf8').toString('base64')),
+      () => sendCmd(Buffer.from(gmail.appPassword, 'utf8').toString('base64')),
+      () => sendCmd(`MAIL FROM:<${cleanFrom}>`),
+      () => sendCmd(`RCPT TO:<${cleanTo}>`),
+      () => sendCmd('DATA'),
+      () => socket.write(message),
+      () => { sendCmd('QUIT'); finish(); },
+    ];
+    const expect = [220, 250, 334, 334, 235, 250, 250, 354, 250];
+    socket.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      const lines = buf.split('\r\n');
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        if (!/^\d{3} /.test(line)) continue;
+        const code = Number(line.slice(0, 3));
+        if (code !== expect[step]) return finish(new Error(`SMTP error (${code}) at step ${step}`));
+        const next = cmds[step++];
+        if (next) next();
+      }
+    });
+  });
+}
+function resetEmailHtml(link) {
+  const safeLink = esc(link);
+  return `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f7f7f4;padding:24px;color:#111"><div style="max-width:520px;margin:0 auto;background:#fff;border:2px solid #101010;border-radius:12px;padding:26px"><h2 style="margin:0 0 12px">Reset your admin password</h2><p style="line-height:1.6">We received a request to reset the admin password for your <strong>Mr. Clarity</strong> website.</p><p style="margin:24px 0"><a href="${safeLink}" style="display:inline-block;background:#ffd600;color:#101010;text-decoration:none;font-weight:700;padding:14px 24px;border-radius:8px">Choose a new password</a></p><p style="font-size:13px;color:#555;line-height:1.5">This link expires in 15 minutes and can only be used once. If you did not request this, you can safely ignore this email.</p><p style="font-size:12px;color:#777;word-break:break-all">${safeLink}</p></div></body></html>`;
 }
 
 const PIXEL_ID = (process.env.OPENAI_PIXEL_ID || 'XU8sUrbbRCRqD3Y5wfaM1C').trim();
@@ -489,14 +619,27 @@ function admin(c, q) {
   const table = (h, r) => `<div class="scroll"><table><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${r.map(x => `<tr>${x.map(y => `<td>${y}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${h.length}">Nothing yet</td></tr>`}</table></div>`;
   const kpis = [['Verified revenue', naira(m.revenue)], ['Average order', naira(m.paid ? Math.round(m.revenue / m.paid) : 0)], ['Leads / Pending / Cancelled', `${m.leads} / ${m.pending || 0} / ${m.cancelled || 0}`], ['Visitor to lead', pct(m.leads, visitors)], ['Lead to paid', pct(m.paid, m.leads)], ['Visitor to paid', pct(m.paid, visitors)]];
   const adminBar = `<header><div><a class="brand" href="/admin">Mr. <span>Clarity</span> · Admin</a><form method="post" action="/admin/logout" style="margin:0"><button class="btn admin-logout-btn" type="submit">Log out</button></form></div></header>`;
-  return page('Admin', `${adminBar}<main class="admin-main"><div class="admin-hdr"><h2>Dashboard</h2><a href="/" class="small" style="font-weight:600;text-decoration:underline">View landing page</a></div>
+  const pwMsg = q.get('pw') === 'updated' ? '<p role="status" style="background:#f4fce3;border:1px solid #d8f5a2;color:#2b5400;padding:12px 14px;border-radius:10px;font-weight:600">Password updated. All older sessions were signed out.</p>'
+    : q.get('pw') === 'sent' ? '<p role="status" style="background:#f4fce3;border:1px solid #d8f5a2;color:#2b5400;padding:12px 14px;border-radius:10px;font-weight:600">A 15-minute password reset link has been sent to your Gmail inbox.</p>'
+    : q.get('pw') === 'gmail_missing' ? '<p role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 14px;border-radius:10px;font-weight:600">Gmail reset is not configured yet. Add GMAIL_USER and GMAIL_APP_PASSWORD in your environment variables and redeploy.</p>'
+    : q.get('pw') === 'send_fail' ? '<p role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 14px;border-radius:10px;font-weight:600">Could not send email via Gmail. Double-check your GMAIL_USER and 16-character App Password.</p>'
+    : q.get('pw') === 'bad_current' ? '<p role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 14px;border-radius:10px;font-weight:600">Current password is incorrect.</p>'
+    : q.get('pw') === 'bad_new' ? '<p role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 14px;border-radius:10px;font-weight:600">New passwords must match and be at least 8 characters long.</p>'
+    : '';
+  const gmailCfg = getGmailConfig();
+  const gmailStatus = gmailCfg.ok
+    ? `<p style="background:#f4fce3;border:1px solid #d8f5a2;color:#2b5400;padding:10px 14px;border-radius:8px;font-size:14px;font-weight:600">Gmail reset emails are active for ${esc(gmailCfg.user)}.</p>`
+    : `<div style="background:#fff8db;border:1px solid #f5d96a;color:#5c4400;padding:12px 14px;border-radius:8px;font-size:14px;line-height:1.55"><strong>Gmail reset not connected yet.</strong> To enable password reset links to your Gmail:<ol style="margin:8px 0 0;padding-left:18px"><li>Open your Google Account &rarr; <b>Security</b> &rarr; turn on <b>2-Step Verification</b>.</li><li>Search for <b>App passwords</b>, create one for this site, and copy the 16-character code.</li><li>In your hosting Environment Variables (e.g. Vercel), add <b>GMAIL_USER</b> (your Gmail address) and <b>GMAIL_APP_PASSWORD</b> (the 16-character code), then redeploy.</li></ol></div>`;
+  const vercelNote = isVercel ? '<p class="small" style="margin:10px 0 0">Note: On Vercel, temporary storage resets on cold starts. After resetting your password, also update <b>ADMIN_PASSWORD</b> in Vercel Environment Variables to keep it permanent.</p>' : '';
+  return page('Admin', `${adminBar}<main class="admin-main"><div class="admin-hdr"><h2>Dashboard</h2><a href="/" class="small" style="font-weight:600;text-decoration:underline">View landing page</a></div>${pwMsg}
 <div class="kpi-grid">${kpis.map(([l, v]) => `<div class="kpi-card"><span>${l}</span><strong>${v}</strong></div>`).join('')}</div>
 <div class="admin-panel"><h3>Filter Orders &amp; Stats</h3><form class="grid"><label>From<input type="date" name="from" value="${esc(from)}"></label><label>To<input type="date" name="to" value="${esc(to)}"></label><label>Search<input name="s" placeholder="Name, email, phone, ref" value="${esc(s)}"></label><label>Status<select name="f"><option value="">All</option>${['new', 'payment_viewed', 'whatsapp_clicked', 'reported', 'review', 'confirmed', 'delivered', 'cancelled'].map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Sort<select name="sort"><option value="new"${q.get('sort') === 'new' ? ' selected' : ''}>Newest</option><option value="old"${q.get('sort') === 'old' ? ' selected' : ''}>Oldest</option><option value="amount"${q.get('sort') === 'amount' ? ' selected' : ''}>Amount</option></select></label><div style="display:flex;align-items:flex-end"><button class="btn btn-full" style="margin-bottom:16px">Apply</button></div></form></div>
 <div class="admin-panel"><h3>Funnel</h3>${funnel.map(([n, v]) => `<div class="funnel-row"><div class="funnel-label"><span>${n}</span><span>${v}</span></div><div class="funnel-track"><div class="funnel-fill" style="width:${Math.min(100, v / (visitors || 1) * 100)}%"></div></div></div>`).join('')}</div>
 <div class="admin-panel"><h3>Orders (${rows.length})</h3><p class="small" style="margin:0 0 10px">Swipe sideways on smaller screens to see all columns.</p>${table(['Order', 'Name', 'Email', 'Phone', 'Price', 'Status', 'Source', 'Form filled (Lagos)', 'Last activity'], rows.map(o => [`<a href="/admin/order/${o.token}" style="font-weight:700;text-decoration:underline">${o.ref}</a>`, esc(o.name), esc(o.email), o.phone, naira(o.price), o.status, esc(o.source), when(o.created), when(o.updated)]))}</div>
 <div class="admin-panel"><h3>Button clicks by section</h3>${table(['Section', 'Visitors'], all(`SELECT token, COUNT(DISTINCT sid) c FROM events WHERE name='cta' AND at BETWEEN ? AND ? GROUP BY token ORDER BY c DESC`, ...range).map(r => [esc(r.token), r.c]))}</div>
 <div class="admin-panel"><h3>Daily (UTC)</h3>${table(['Date', 'Visitors', 'Leads', 'Sales', 'Revenue'], daily.map(r => [r.d, r.v, r.l, r.p, naira(r.r)]))}</div>
-<div class="admin-panel"><h3>Settings</h3><form method="post" action="/admin/settings" class="grid">${Object.keys(defaults).map(k => `<label>${k}${k === 'deadline' ? ' (e.g. 2027-01-15T23:59+01:00)' : k === 'offer' ? ' (on/off)' : ''}<input name="${k}" value="${esc(c[k])}"></label>`).join('')}<div style="display:flex;align-items:flex-end"><button class="btn btn-full" style="margin-bottom:16px" onclick="return confirm('Save settings?')">Save settings</button></div></form></div></main>`, false, '', false);
+<div class="admin-panel"><h3>Settings</h3><form method="post" action="/admin/settings" class="grid">${Object.keys(defaults).map(k => `<label>${k}${k === 'deadline' ? ' (e.g. 2027-01-15T23:59+01:00)' : k === 'offer' ? ' (on/off)' : ''}<input name="${k}" value="${esc(c[k])}"></label>`).join('')}<div style="display:flex;align-items:flex-end"><button class="btn btn-full" style="margin-bottom:16px" onclick="return confirm('Save settings?')">Save settings</button></div></form></div>
+<div class="admin-panel" id="security"><h3>Password &amp; Gmail Reset</h3>${gmailStatus}${vercelNote}<form method="post" action="/admin/send-reset" style="margin:14px 0"><button class="btn" type="submit"${gmailCfg.ok ? '' : ' disabled style="opacity:.55;cursor:not-allowed"'}>Send password reset link to my Gmail</button></form><hr style="border:0;border-top:1px solid #ececec;margin:18px 0"><h4 style="margin:0 0 12px;font-family:Montserrat,sans-serif">Change password now</h4><form method="post" action="/admin/change-password" class="grid"><label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label><label>New password (8+ chars)<input type="password" name="new_password" autocomplete="new-password" minlength="8" required></label><label>Confirm new password<input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required></label><div style="display:flex;align-items:flex-end"><button class="btn btn-full" style="margin-bottom:16px" type="submit">Update password</button></div></form></div></main>`, false, '', false);
 }
 function orderPage(o) {
   const wa = `https://wa.me/${o.phone}?text=${encodeURIComponent(`Hello ${o.name},\n\nThank you for purchasing ${TITLE.toUpperCase()}.\n${o.paid_at ? 'Your payment has been confirmed.\nYour ebook is ready for delivery.' : 'We are checking your payment.'}\nThank you for supporting Mr. Clarity.`)}`;
@@ -599,6 +742,63 @@ async function handler(req, res) {
       }
       return send(status(c, o));
     }
+    if (p === '/admin/forgot' || p === '/admin/forgot/') {
+      run('DELETE FROM reset_tokens WHERE expires<=?', Date.now());
+      let msg = '', isErr = false;
+      const gmail = getGmailConfig();
+      if (post) {
+        if (limited('fg' + ip, 5)) return sendAdmin('Too many attempts. Wait 15 minutes.', 429);
+        if (!gmail.ok) {
+          isErr = true;
+          msg = 'Gmail reset is not configured yet. Add GMAIL_USER and GMAIL_APP_PASSWORD (Google App Password) in your environment variables and redeploy.';
+        } else {
+          const f = await body(req);
+          const inputEmail = (f.get('email') || '').trim().toLowerCase();
+          const adminEmail = getAdminEmail();
+          msg = 'If that email matches the admin account, a 15-minute password reset link has been sent to your Gmail inbox.';
+          if (adminEmail && safeEqualText(inputEmail, adminEmail)) {
+            const token = signResetToken(adminEmail);
+            const resetLink = `${baseUrl}/admin/reset?token=${encodeURIComponent(token)}`;
+            try {
+              await sendGmail({ to: adminEmail, subject: 'Reset your Mr. Clarity admin password', html: resetEmailHtml(resetLink) });
+            } catch (e) {
+              console.warn('[Gmail Reset] Send failed:', e.message);
+            }
+          }
+        }
+      } else if (!gmail.ok) {
+        isErr = true;
+        msg = 'Gmail reset is not configured yet. Add GMAIL_USER and GMAIL_APP_PASSWORD (Google App Password) in your environment variables and redeploy.';
+      }
+      return sendAdmin(page('Reset password', `<main class="narrow"><h2>Reset admin password</h2><p class="small">Enter your admin email to receive a 15-minute reset link via Gmail.</p>${msg ? `<p role="alert" style="${isErr ? 'color:#b91c1c;background:#fef2f2;border:1px solid #fecaca' : 'color:#2b5400;background:#f4fce3;border:1px solid #d8f5a2'};font-weight:600;padding:12px 14px;border-radius:10px">${esc(msg)}</p>` : ''}<form method="post" action="/admin/forgot" class="form-card"><label for="fg-email">Admin email<input id="fg-email" type="email" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><button class="btn btn-full" type="submit">Send reset link to Gmail</button><p style="text-align:center;margin:14px 0 0"><a href="/admin/login" class="small" style="font-weight:600;text-decoration:underline">&larr; Back to login</a></p></form></main>`, false, '', false));
+    }
+    if (p === '/admin/reset' || p === '/admin/reset/') {
+      run('DELETE FROM reset_tokens WHERE expires<=?', Date.now());
+      const eyeOpen = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+      const eyeClosed = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+      const sendResetPage = (html, code = 200) => send(html, code, 'text/html; charset=utf-8', { 'Cache-Control': 'no-store, no-cache, must-revalidate, private', 'Pragma': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'no-referrer' });
+      const rawToken = post ? ((await body(req))) : null;
+      const token = post ? String(rawToken.get('token') || '') : String(url.searchParams.get('token') || '');
+      const check = verifyResetToken(token);
+      if (!check) {
+        return sendResetPage(page('Link expired', `<main class="narrow"><h2>Reset link invalid or expired</h2><p class="small">This reset link has already been used or has expired after 15 minutes.</p><p><a class="btn btn-full" href="/admin/forgot">Request a new reset link</a></p><p style="text-align:center"><a href="/admin/login" class="small" style="font-weight:600;text-decoration:underline">&larr; Back to login</a></p></main>`, false, '', false), 400);
+      }
+      let err = '';
+      if (post) {
+        if (limited('rs' + ip, 10)) return sendResetPage('Too many attempts. Wait 15 minutes.', 429);
+        const npw = String(rawToken.get('password') || '');
+        const cpw = String(rawToken.get('confirm_password') || '');
+        if (npw.length < 8) err = 'Password must be at least 8 characters long.';
+        else if (!safeEqualText(npw, cpw)) err = 'Passwords do not match.';
+        else {
+          run('INSERT OR REPLACE INTO reset_tokens(token_hash,email,expires,used) VALUES(?,?,?,1)', check.tokenHash, check.email, check.exp);
+          updateAdminPassword(check.email, npw);
+          cookie('admin', '', 0);
+          return sendResetPage(page('Password updated', `<main class="narrow"><h2>Password updated</h2><p style="background:#f4fce3;border:1px solid #d8f5a2;color:#2b5400;padding:12px 14px;border-radius:10px;font-weight:600">Your new admin password is now active. All previous sessions have been signed out.</p><p><a class="btn btn-full" href="/admin/login">Log in with new password</a></p></main>`, false, '', false));
+        }
+      }
+      return sendResetPage(page('Choose new password', `<main class="narrow"><h2>Choose a new password</h2><p class="small">Resetting password for <b>${esc(check.email)}</b>.</p>${err ? `<p role="alert" style="color:#b91c1c;font-weight:600">${esc(err)}</p>` : ''}<form method="post" action="/admin/reset" class="form-card"><input type="hidden" name="token" value="${esc(token)}"><label for="r-pw">New password (8+ characters)<div class="pw-wrap"><input id="r-pw" type="password" name="password" autocomplete="new-password" minlength="8" required><button type="button" class="pw-toggle" data-target="r-pw" aria-label="Show password" aria-pressed="false">${eyeClosed}</button></div></label><label for="r-cpw">Confirm new password<div class="pw-wrap"><input id="r-cpw" type="password" name="confirm_password" autocomplete="new-password" minlength="8" required><button type="button" class="pw-toggle" data-target="r-cpw" aria-label="Show password" aria-pressed="false">${eyeClosed}</button></div></label><button class="btn btn-full" type="submit">Save new password</button></form></main><script>(function(){var open=${JSON.stringify(eyeOpen).replace(/</g, '\\u003c')},closed=${JSON.stringify(eyeClosed).replace(/</g, '\\u003c')};document.querySelectorAll('.pw-toggle').forEach(function(btn){btn.addEventListener('click',function(){var inp=document.getElementById(btn.dataset.target);if(!inp)return;var show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?open:closed;btn.setAttribute('aria-label',show?'Hide password':'Show password');btn.setAttribute('aria-pressed',show?'true':'false');inp.focus({preventScroll:true})})})})();</script>`, false, '', false));
+    }
     if (p === '/admin/login' || p === '/admin/login/') {
       let err = '';
       run('DELETE FROM sessions WHERE expires<=?', Date.now());
@@ -623,7 +823,7 @@ async function handler(req, res) {
       }
       const eyeOpen = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
       const eyeClosed = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
-      return sendAdmin(page('Admin login', `<main class="narrow"><h2>Admin login</h2><p role="alert" style="color:#b91c1c;font-weight:600">${esc(err)}</p><form method="post" action="/admin/login" class="form-card"><label for="a-email">Email<input id="a-email" type="email" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><label for="a-pw">Password<div class="pw-wrap"><input id="a-pw" type="password" name="password" autocomplete="current-password" required><button type="button" class="pw-toggle" id="pw-toggle" aria-label="Show password" aria-pressed="false">${eyeClosed}</button></div></label><button class="btn btn-full" type="submit">Log in</button></form></main><script>(function(){var inp=document.getElementById('a-pw'),btn=document.getElementById('pw-toggle'),open=${JSON.stringify(eyeOpen).replace(/</g, '\\u003c')},closed=${JSON.stringify(eyeClosed).replace(/</g, '\\u003c')};if(!inp||!btn)return;btn.addEventListener('click',function(){var show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?open:closed;btn.setAttribute('aria-label',show?'Hide password':'Show password');btn.setAttribute('aria-pressed',show?'true':'false');inp.focus({preventScroll:true})})})();</script>`, false, '', false));
+      return sendAdmin(page('Admin login', `<main class="narrow"><h2>Admin login</h2><p role="alert" style="color:#b91c1c;font-weight:600">${esc(err)}</p><form method="post" action="/admin/login" class="form-card"><label for="a-email">Email<input id="a-email" type="email" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><label for="a-pw">Password<div class="pw-wrap"><input id="a-pw" type="password" name="password" autocomplete="current-password" required><button type="button" class="pw-toggle" id="pw-toggle" aria-label="Show password" aria-pressed="false">${eyeClosed}</button></div></label><button class="btn btn-full" type="submit">Log in</button><p style="text-align:center;margin:14px 0 0"><a href="/admin/forgot" class="small" style="font-weight:600;text-decoration:underline">Forgot password? Reset via Gmail</a></p></form></main><script>(function(){var inp=document.getElementById('a-pw'),btn=document.getElementById('pw-toggle'),open=${JSON.stringify(eyeOpen).replace(/</g, '\\u003c')},closed=${JSON.stringify(eyeClosed).replace(/</g, '\\u003c')};if(!inp||!btn)return;btn.addEventListener('click',function(){var show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?open:closed;btn.setAttribute('aria-label',show?'Hide password':'Show password');btn.setAttribute('aria-pressed',show?'true':'false');inp.focus({preventScroll:true})})})();</script>`, false, '', false));
     }
     if (p.startsWith('/admin')) {
       run('DELETE FROM sessions WHERE expires<=?', Date.now());
@@ -633,6 +833,31 @@ async function handler(req, res) {
         run('INSERT OR REPLACE INTO sessions VALUES(?,?)', 'rev:' + verified.nonce, verified.exp);
         cookie('admin', '', 0);
         return go('/admin/login');
+      }
+      if (p === '/admin/send-reset' && post) {
+        if (limited('sr' + verified.email, 3)) return sendAdmin('Too many reset emails sent. Wait 15 minutes.', 429);
+        const gmail = getGmailConfig();
+        if (!gmail.ok) return go('/admin?pw=gmail_missing#security');
+        const token = signResetToken(verified.email);
+        const resetLink = `${baseUrl}/admin/reset?token=${encodeURIComponent(token)}`;
+        try {
+          await sendGmail({ to: verified.email, subject: 'Reset your Mr. Clarity admin password', html: resetEmailHtml(resetLink) });
+          return go('/admin?pw=sent#security');
+        } catch (e) {
+          console.warn('[Gmail Reset] Send failed:', e.message);
+          return go('/admin?pw=send_fail#security');
+        }
+      }
+      if (p === '/admin/change-password' && post) {
+        const f = await body(req);
+        const cur = String(f.get('current_password') || '');
+        const npw = String(f.get('new_password') || '');
+        const cpw = String(f.get('confirm_password') || '');
+        if (!verifyAdminCredentials(verified.email, cur)) return go('/admin?pw=bad_current#security');
+        if (npw.length < 8 || !safeEqualText(npw, cpw)) return go('/admin?pw=bad_new#security');
+        updateAdminPassword(verified.email, npw);
+        cookie('admin', signAdminToken(verified.email), Math.floor(SESSION_TTL_MS / 1000));
+        return go('/admin?pw=updated#security');
       }
       if (p === '/admin/settings' && post) { const f = await body(req); for (const k of Object.keys(defaults)) if (f.has(k)) { const v = f.get(k).trim(); if (['regular', 'promo'].includes(k) && !(Number.isInteger(+v) && +v > 0)) continue; if (k === 'deadline' && v && isNaN(Date.parse(v))) continue; run('UPDATE settings SET v=? WHERE k=?', v, k); } return go('/admin'); }
       if ((m = p.match(/^\/admin\/order\/([a-f0-9]{32})$/))) {
